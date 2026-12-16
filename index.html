@@ -25,6 +25,19 @@ small{opacity:.7}
 #msgs div.out{margin-left:auto;background:var(--me);color:#fff}
 footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
 #banner,#log{font-size:13px;opacity:.75;padding:4px 12px}
+.row,#peer{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.row.muted{opacity:.55}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--soft);border-radius:12px;padding:11px;margin:4px 0}
+.sw input{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:26px;margin:0;padding:0;border-radius:13px;background:#8886;position:relative;transition:background .2s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+.sw input:checked{background:var(--me)}
+.sw input:checked::after{left:23px}
+.sw input:disabled{opacity:.6}
+#ro{margin:8px 10px calc(8px + env(safe-area-inset-bottom));padding:10px 14px;border-radius:12px;background:var(--soft);text-align:center;font-size:14px;opacity:.8}
+#sheet{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:10}
+#sheet .card{width:100%;max-width:560px;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+#sheet .card b{display:block;padding:4px 4px 8px}
+#sheet .danger{color:#f23f43}
 </style>
 
 <section id="home">
@@ -36,23 +49,28 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <section id="chat" hidden>
 <header><button id="back">←</button><span id="peer"></span></header>
 <div class="scroll" id="msgs"></div>
-<footer><input id="text" placeholder="Message"><button id="send">Send</button></footer>
+<footer id="composer"><input id="text" placeholder="Message"><button id="send">Send</button></footer>
+<div id="ro" hidden></div>
 </section>
 
 <section id="settings" hidden>
-<header><button id="done">←</button><span>Settings</span></header>
+<header><button id="done">←</button><span id="stitle">Settings</span></header>
 <div class="scroll">
-<input id="url" placeholder="wss://private-relay.YOURNAME.workers.dev">
 <textarea id="pub" placeholder="CA public key"></textarea>
 <input id="name" placeholder="your device name">
+<input id="pass" type="password" placeholder="Join password (new devices only)" autocomplete="off">
 <button id="join">Join / Connect</button>
-<button id="notify">Turn on notifications</button>
+<label class="sw"><span>Notifications</span><input id="notify" type="checkbox"></label>
 <label>Delete messages older than
 <select id="keep"><option value="30">30 days</option><option value="14">14 days</option><option value="7">7 days</option></select></label>
-<details><summary>Admin</summary>
+<details id="setup" hidden><summary>First-time setup</summary>
 <button id="ca">Create CA (only once, ever)</button>
 <label>ca.json <input id="file" type="file"></label>
-<button id="first">Set up this as first admin device</button>
+<button id="first">Set up this as first admin device (with ca.json)</button>
+</details>
+<button id="adminBtn" hidden>Admin</button>
+<div id="adminBox" hidden>
+<label>ca.json (needed to approve people) <input id="file2" type="file"></label>
 <input id="token" type="password" placeholder="ADMIN_TOKEN">
 <button id="login">Admin login</button>
 <button id="reqs">Show requests</button>
@@ -60,10 +78,13 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <button id="devs">Remove a device</button>
 <div id="devlist"></div>
 <button id="invite">Make invite link</button>
-</details>
+</div>
 <div id="log"></div>
 </div>
 </section>
+
+<div id="sheet" hidden><div class="card"><b id="sheetTitle"></b>
+<button id="ig">Ignore</button><button id="bl" class="danger">Block</button><button id="cx">Cancel</button></div></div>
 
 <script type="module">
 import { RelayClient, createCA, issueCertificate } from './relay-worker.js';
@@ -71,7 +92,8 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const log = (s) => { $('log').prepend(el('div', '', s)); $('banner').textContent = s; };
-const fields = ['url', 'pub', 'name'];
+const RELAY_URL = 'wss://private-relay.arjitnandi6.workers.dev';
+const fields = ['pub', 'name'];
 let saved = read('relay');
 try { if (location.hash) saved = { ...saved, ...JSON.parse(atob(location.hash.slice(1))) }; } catch {}
 fields.forEach((f) => $(f).value = saved[f] || '');
@@ -86,19 +108,58 @@ function drawList() {
   ids.delete(device?.id);
   const last = (id) => chats[id]?.msgs.at(-1);
   $('chats').replaceChildren(...[...ids].sort((a, b) => (last(b)?.t || 0) - (last(a)?.t || 0)).map((id) => {
-    const row = el('button', 'row' + (chats[id]?.unread ? ' unread' : ''));
+    const mode = chats[id]?.mode;
+    const row = el('button', 'row' + (chats[id]?.unread ? ' unread' : '') + (mode ? ' muted' : ''));
     const av = el('div', 'av' + (device?.online.has(id) ? ' on' : ''), id[0].toUpperCase());
     av.style.background = `hsl(${hue(id)} 65% 50%)`;
     const m = last(id), mid = el('div', 'mid');
     mid.append(el('div', '')); mid.firstChild.append(el('b', '', id));
-    mid.append(el('div', '', m ? (m.out ? 'You: ' : '') + m.text : 'Tap to say hi'));
+    mid.append(el('div', '', mode ? (mode === 'blocked' ? '🚫 Blocked' : '🔇 Ignored') : m ? (m.out ? 'You: ' : '') + m.text : 'Tap to say hi'));
     row.append(av, mid, el('small', '', m ? ago(m.t) : ''));
-    row.onclick = () => show(id);
+    holdMenu(row, id, () => show(id));
     return row;
   }));
   if (!ids.size) $('chats').append(el('p', '', 'No chats yet. Tap ＋ or wait for a friend to come online.'));
 }
+function drawComposer() {
+  const mode = chats[open]?.mode;
+  $('composer').hidden = !!mode; $('ro').hidden = !mode;
+  if (mode) $('ro').textContent = (mode === 'blocked' ? '🚫 You blocked ' : '🔇 You ignored ') + open + ' · read only';
+}
+// Long press (or right click) on a chat: Ignore or Block
+function holdMenu(node, id, tap) {
+  let timer, fired = false;
+  const cancel = () => clearTimeout(timer);
+  node.onpointerdown = () => { fired = false; timer = setTimeout(() => { fired = true; menu(id ?? open); }, 550); };
+  node.onpointerup = node.onpointerleave = node.onpointercancel = cancel;
+  node.oncontextmenu = (e) => { e.preventDefault(); cancel(); fired = true; menu(id ?? open); };
+  node.onclick = () => fired ? (fired = false) : tap?.();
+}
+function menu(id) {
+  if (!id) return;
+  const mode = chats[id]?.mode;
+  $('sheetTitle').textContent = id;
+  $('ig').textContent = mode === 'ignored' ? 'Stop ignoring' : 'Ignore';
+  $('bl').textContent = mode === 'blocked' ? 'Unblock' : 'Block';
+  $('ig').onclick = () => setMode(id, mode === 'ignored' ? null : 'ignored');
+  $('bl').onclick = () => setMode(id, mode === 'blocked' ? null : 'blocked');
+  $('sheet').hidden = false;
+}
+$('cx').onclick = () => $('sheet').hidden = true;
+$('sheet').onclick = (e) => e.target === $('sheet') && ($('sheet').hidden = true);
+// Ignore and block both: their messages are dropped, nothing is queued to them, the message bar becomes read only
+async function setMode(id, mode) {
+  $('sheet').hidden = true;
+  if (!vault) return log('Error: join first in Settings');
+  const c = chats[id] ??= { msgs: [] };
+  if (mode) c.mode = mode; else delete c.mode;
+  if (mode) for (const k of await device.store.keys(`out:${id}:`)) await device.store.del(k);
+  drawList(); if (open === id) drawChat();
+  await save();
+  log(mode ? `${mode === 'blocked' ? 'Blocked' : 'Ignored'} ${id}` : `${id} is back to normal`);
+}
 function drawChat() {
+  drawComposer();
   $('msgs').replaceChildren(...(chats[open]?.msgs || []).map((m) => el('div', m.out ? 'out' : '', m.text + (m.mid ? (m.done ? '  ✓✓' : '  ✓') : ''))));
   $('msgs').scrollTop = $('msgs').scrollHeight;
 }
@@ -148,18 +209,20 @@ function show(id) {
   save(); $('peer').textContent = id; page('chat'); drawChat();
 }
 
+holdMenu($('peer'), null, null);
 const make = () => {
   try { localStorage.relay = JSON.stringify(Object.fromEntries(fields.map((f) => [f, $(f).value.trim()]))); } catch {}
   return device ??= new RelayClient({
-    url: $('url').value.trim(), id: $('name').value.trim(), caPublicKey: JSON.parse($('pub').value),
-    onMessage: (m) => add(m.from, m.text, false),
+    url: RELAY_URL, id: $('name').value.trim(), caPublicKey: JSON.parse($('pub').value),
+    onMessage: (m) => { if (!chats[m.from]?.mode) return add(m.from, m.text, false); },
     onPresence: () => drawList(),
   });
 };
 const on = (id, fn) => $(id).onclick = async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); } };
 const caKey = async () => {
-  if (!$('file').files[0]) throw new Error('Choose ca.json first');
-  return JSON.parse(await $('file').files[0].text()).privateKey;
+  const f = $('file').files[0] || $('file2').files[0];
+  if (!f) throw new Error('Choose ca.json first');
+  return JSON.parse(await f.text()).privateKey;
 };
 async function join() {
   if (busy) return; busy = true;
@@ -167,10 +230,13 @@ async function join() {
     const d = make();
     await openHistory(d);
     log('Connecting…');
-    const waiting = $('log').firstChild;
+    waiting = $('log').firstChild;
+    if (!d.patched) {
+    d.patched = true;
     const handle = d.handle.bind(d);
     d.handle = (m) => { // an ack means the friend's phone has saved the message
       handle(m);
+      if (m.t === 'welcome') { isAdmin = !!m.admin; drawAdmin(); }
       if (m.t === 'vapid') return gotKey?.(m.key);
       if (m.t !== 'ack') return;
       const sent = chats[m.from]?.msgs.find((x) => x.mid === m.mid);
@@ -187,16 +253,23 @@ async function join() {
         setTimeout(drawList);
       });
       d.ws.addEventListener('close', (e) => {
-        $('status').textContent = '· offline';
+        $('status').textContent = '· offline'; isAdmin = false; drawAdmin();
         log(`Disconnected: ${e.code} ${e.reason}`);
       });
     };
+    }
     if (await d.store.get('cert')) await d.start();
-    else await d.requestAccess((code) => log(`Tell the admin your name and code: ${code}`));
+    else {
+      if (!$('pass').value) throw new Error('Enter the join password first');
+      await d.requestAccess((code) => log(`Tell the admin your name and code: ${code}`), $('pass').value);
+      $('pass').value = '';
+    }
   } catch (e) { busy = false; throw e; }
 }
 
-let gotKey;
+let gotKey, waiting, isAdmin = false;
+// only a device the server lists as admin ever gets the Admin button
+function drawAdmin() { $('adminBtn').hidden = !isAdmin; if (!isAdmin) $('adminBox').hidden = true; }
 // Today's and yesterday's messages are never deleted
 function prune() {
   if (!vault) return;
@@ -207,7 +280,7 @@ function prune() {
     const kept = c.msgs.filter((m) => m.t >= cutoff);
     if (kept.length === c.msgs.length) continue;
     changed = true;
-    if (kept.length) c.msgs = kept; else delete chats[id];
+    if (kept.length) c.msgs = kept; else if (c.mode) c.msgs = []; else delete chats[id];
   }
   if (changed) { save(); drawList(); if (open) drawChat(); }
 }
@@ -227,7 +300,8 @@ setInterval(prune, 3600000);
 document.addEventListener('visibilitychange', () => document.hidden || prune());
 
 on('join', join);
-on('notify', async () => {
+const b64url = (k) => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+async function notifyOn() {
   if (device?.ws?.readyState !== 1) throw new Error('Connect first');
   if (!('PushManager' in window)) throw new Error('This browser has no push support');
   if (await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked');
@@ -238,21 +312,43 @@ on('notify', async () => {
     setTimeout(() => rej(new Error('No answer: is the new Worker deployed?')), 5000);
     device.emit({ t: 'vapid' });
   });
-  const sub = await reg.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)),
-  });
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64url(key) });
   device.emit({ t: 'sub', endpoint: sub.endpoint });
   log('Notifications are on');
-});
+}
+async function notifyOff() {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  await (await reg?.pushManager.getSubscription())?.unsubscribe();
+  device?.emit({ t: 'unsub' });
+  log('Notifications are off');
+}
+$('notify').onchange = async () => {
+  const box = $('notify'), want = box.checked;
+  box.disabled = true;
+  try { await (want ? notifyOn() : notifyOff()); }
+  catch (e) { box.checked = !want; log('Error: ' + e.message); }
+  box.disabled = false;
+};
+(async () => { // show the real state when the page opens
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    $('notify').checked = !!(await reg?.pushManager.getSubscription()) && Notification.permission === 'granted';
+  } catch {}
+})();
 on('gear', () => page('settings'));
+on('adminBtn', () => { $('adminBox').hidden = !$('adminBox').hidden; });
+let taps = 0; // tap the Settings title 5 times on a not-yet-enrolled device to show first-time setup
+$('stitle').onclick = async () => {
+  if (++taps < 5) return; taps = 0;
+  if (!(await device?.store?.get('cert'))) $('setup').hidden = false;
+};
 on('done', () => page('home'));
 on('back', () => { open = null; page('home'); drawList(); });
 on('new', () => { const id = prompt('Friend’s device name')?.trim(); if (/^[\w-]{1,32}$/.test(id || '')) show(id); });
 on('send', async () => {
   const text = $('text').value.trim();
   if (!vault) { log('Error: join first in Settings'); return page('home'); }
-  if (!text) return;
+  if (!text || chats[open]?.mode) return;
   const to = open, mid = await device.send(to, text);
   $('text').value = ''; add(to, text, true, mid);
   setTimeout(() => { // still not delivered: ask the Worker to notify the friend
@@ -307,7 +403,7 @@ on('devs', async () => {
   }));
   if (!list.length) log('No other devices');
 });
-on('invite', () => log(location.origin + location.pathname + '#' + btoa(JSON.stringify({ url: $('url').value.trim(), pub: $('pub').value.trim() }))));
+on('invite', () => log(location.origin + location.pathname + '#' + btoa(JSON.stringify({ pub: $('pub').value.trim() }))));
 
 drawList();
 // reconnect by itself if this device is already set up

@@ -24,6 +24,12 @@
  *   const req  = await device.enrollRequest();               // on the device
  *   const cert = await issueCertificate(ca.privateKey, req); // admin, after checking the device
  *   await device.install(cert); await device.start();        // on the device
+ * Join password (required, 8+ chars, new devices must type it):
+ *         npx wrangler secret put JOIN_PASSWORD
+ * Admin devices (only these device ids ever see the admin section):
+ *         npx wrangler secret put ADMIN_IDS   // e.g. arjit,arjit-laptop  (comma separated)
+ *         Only these devices see the admin section, and only there is ca.json asked for.
+ *         The CA private key never goes on the server.
  * Admin:  npx wrangler secret put ADMIN_TOKEN // 32+ random chars: openssl rand -base64 32
  *         then on an enrolled device: await device.adminLogin(token)
  */
@@ -130,15 +136,20 @@ export class Room {
 
   async fetch(req) {
     const id = new URL(req.url).searchParams.get('id');
+    const ip = req.headers.get('CF-Connecting-IP') || '';
     const [client, server] = Object.values(new WebSocketPair());
     this.state.acceptWebSocket(server, [id]);
     const nonce = b64(crypto.getRandomValues(new Uint8Array(32)));
-    server.serializeAttachment({ id, ready: false, nonce });
+    server.serializeAttachment({ id, ready: false, nonce, ip });
     this.send(server, { t: 'challenge', nonce });
     return new Response(null, {
       status: 101,
       webSocket: client,
     });
+  }
+
+  isAdminId(id) {
+    return (this.env.ADMIN_IDS || '').split(',').map((x) => x.trim()).filter(Boolean).includes(id);
   }
 
   find(id) {
@@ -175,16 +186,17 @@ export class Room {
       const online = [...new Set(this.state.getWebSockets()
         .filter((w) => w.readyState === 1 && w.deserializeAttachment().ready)
         .map((w) => w.deserializeAttachment().id))];
-      this.send(ws, { t: 'welcome', online });
+      this.send(ws, { t: 'welcome', online, admin: this.isAdminId(id) });
       this.broadcast({ t: 'presence', id, online: true }, ws);
       return;
     }
-    if (!ready && m.t === 'enroll') return this.enroll(ws, id, m.req);
+    if (!ready && m.t === 'enroll') return this.enroll(ws, id, m.req, m.password);
     if (ready && exp <= Date.now()) return ws.close(4001, 'certificate expired');
     if (!ready) return;
     if (typeof m.t === 'string' && m.t.startsWith('admin')) return this.admin(ws, m);
     if (m.t === 'vapid') return this.send(ws, { t: 'vapid', key: (await this.vapid()).k });
     if (m.t === 'sub') return this.subscribe(id, m.endpoint);
+    if (m.t === 'unsub') return this.state.storage.delete('push:' + id);
     if (!ID_RE.test(m.to || '')) return;
     if (m.t === 'poke') return this.push(m.to);
 
@@ -206,8 +218,20 @@ export class Room {
   }
 
   // Unauthenticated: can only file a request or collect an approved certificate
-  async enroll(ws, id, req) {
+  async enroll(ws, id, req, password) {
     const store = this.state.storage;
+    // Join password: 5 wrong tries from one address locks it out for 15 minutes
+    const key = 'joinfail:' + (ws.deserializeAttachment().ip || 'unknown');
+    let f = (await store.get(key)) || { n: 0, at: 0 };
+    if (Date.now() - f.at > 15 * 60000) f = { n: 0, at: 0 };
+    if (f.n >= 5) return ws.close(4003, 'too many tries, wait 15 minutes');
+    const secret = this.env.JOIN_PASSWORD || '';
+    if (secret.length < 8) return ws.close(4001, 'joining is off: set JOIN_PASSWORD');
+    if (!(await sameSecret(String(password ?? ''), secret))) {
+      await store.put(key, { n: f.n + 1, at: Date.now() });
+      return ws.close(4001, 'wrong password');
+    }
+    await store.delete(key);
     const pub = (k) => k && k.kty === 'EC' && k.crv === 'P-256' && !k.d &&
       typeof k.x === 'string' && typeof k.y === 'string' && k.x.length < 64 && k.y.length < 64;
     if (!req || req.id !== id || !pub(req.sign) || !pub(req.dh)) return ws.close(4001, 'bad request');
@@ -281,6 +305,7 @@ export class Room {
     const store = this.state.storage;
 
     if (m.t === 'adminLogin') {
+      if (!this.isAdminId(att.id)) return reply(false, 'not an admin device');
       const key = 'fail:' + att.id; // 5 wrong tries locks this device for 15 minutes
       let f = (await store.get(key)) || { n: 0, at: 0 };
       if (Date.now() - f.at > 15 * 60000) f = { n: 0, at: 0 };
@@ -309,14 +334,15 @@ export class Room {
     }
     if (m.t === 'adminApprove') {
       const pending = await store.get('pending:' + m.id);
-      const c = await readCertificate(JSON.parse(this.env.CA_PUB), m.cert, m.id);
+      const cert = m.cert;
+      const c = await readCertificate(JSON.parse(this.env.CA_PUB), cert, m.id);
       // the certificate must be CA-signed and match the keys that were requested
       if (!pending || !c || c.sign.x !== pending.req.sign.x || c.dh.x !== pending.req.dh.x)
         return reply(false, 'bad approval');
-      await store.put('approved:' + m.id, m.cert);
+      await store.put('approved:' + m.id, cert);
       await store.delete('pending:' + m.id);
       for (const w of this.state.getWebSockets(m.id))
-        if (!w.deserializeAttachment().ready) this.send(w, { t: 'approved', cert: m.cert });
+        if (!w.deserializeAttachment().ready) this.send(w, { t: 'approved', cert });
       return reply(true);
     }
     if (m.t === 'adminReject') {
@@ -421,7 +447,7 @@ export class RelayClient {
   }
 
   // New device: ask to join, wait for approval, then connect
-  async requestAccess(onCode = console.log) {
+  async requestAccess(onCode = console.log, password = '') {
     const req = await this.enrollRequest();
     onCode(await fingerprint(req));
     const cert = await new Promise((res, rej) => {
@@ -432,7 +458,7 @@ export class RelayClient {
         ws.onmessage = (e) => {
           if (e.data === 'pong') return;
           const m = JSON.parse(e.data);
-          if (m.t === 'challenge') ws.send(JSON.stringify({ t: 'enroll', req }));
+          if (m.t === 'challenge') ws.send(JSON.stringify({ t: 'enroll', req, password }));
           else if (m.t === 'approved') { done = true; ws.close(1000); res(m.cert); }
         };
         ws.onclose = (e) => {
