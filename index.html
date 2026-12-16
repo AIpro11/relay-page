@@ -39,6 +39,13 @@ const make = () => {
 const on = (id, fn) => $(id).onclick = async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); } };
 const caKey = async () => JSON.parse(await $('file').files[0].text()).privateKey;
 
+$('file').onchange = async () => {
+  try {
+    $('pub').value = JSON.stringify(JSON.parse(await $('file').files[0].text()).publicKey);
+    log('CA public key filled from ca.json');
+  } catch { log('Error: this ca.json is empty or broken'); }
+};
+
 on('join', async () => {
   if (busy) return; busy = true;
   try {
@@ -47,6 +54,8 @@ on('join', async () => {
     if (await d.store.get('cert')) await d.start();
     else await d.requestAccess((code) => log(`Tell the admin your name and code: ${code}`));
     log('Connecting…');
+    d.ws?.addEventListener('message', (e) => e.data.includes('"welcome"') && log('Connected ✅ now you can Admin login'));
+    d.ws?.addEventListener('close', (e) => log(`Disconnected: ${e.code} ${e.reason || '(check the Worker address and CA_PUB)'}`));
   } catch (e) { busy = false; throw e; }
 });
 on('send', async () => { await device.send($('to').value.trim(), $('text').value); log('me: ' + $('text').value); $('text').value = ''; });
