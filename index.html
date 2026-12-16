@@ -1,14 +1,51 @@
 <!doctype html>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Private relay</title>
-<style>:root{color-scheme:light dark}body{font:16px system-ui;max-width:480px;margin:auto;padding:16px}
-input,button,textarea{font:inherit;width:100%;box-sizing:border-box;padding:8px;margin:4px 0}pre{white-space:pre-wrap;word-break:break-all}</style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Private chat</title>
+<style>
+:root{color-scheme:light dark;--bg:#fbfbfc;--soft:#ecedf0;--fg:#4e5058;--me:#5865f2}
+@media(prefers-color-scheme:dark){:root{--bg:#141519;--soft:#24262c;--fg:#dbdee1}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0 auto;max-width:560px;height:100dvh;background:var(--bg);color:var(--fg);font:16px system-ui}
+section{height:100%;display:flex;flex-direction:column}
+header{display:flex;gap:10px;align-items:center;padding:12px;font-weight:700}
+header span{flex:1}
+input,textarea,button{font:inherit;color:inherit;background:var(--soft);border:0;border-radius:12px;padding:11px;width:100%;margin:4px 0}
+header button,#send,#new{width:auto;margin:0}
+.scroll{flex:1;overflow-y:auto;padding:0 10px}
+.row{display:flex;gap:12px;align-items:center;text-align:left;background:none;padding:10px}
+.row.unread{background:linear-gradient(90deg,var(--soft),#f9731655)}
+.av{position:relative;flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:20px}
+.av.on::after{content:"";position:absolute;right:0;bottom:0;width:13px;height:13px;border-radius:50%;background:#23a55a;border:2px solid var(--bg)}
+.mid{flex:1;min-width:0}
+.mid div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mid b{font-weight:600}
+small{opacity:.7}
+#msgs,#log{white-space:pre-wrap;overflow-wrap:anywhere}
+#msgs div{max-width:80%;width:fit-content;padding:8px 12px;border-radius:16px;margin:4px 0;background:var(--soft)}
+#msgs div.out{margin-left:auto;background:var(--me);color:#fff}
+footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+#banner,#log{font-size:13px;opacity:.75;padding:4px 12px}
+</style>
+
+<section id="home">
+<header><span>Messages <small id="status">offline</small></span><button id="new">＋</button><button id="gear">⚙️</button></header>
+<div id="banner"></div>
+<div class="scroll" id="chats"></div>
+</section>
+
+<section id="chat" hidden>
+<header><button id="back">←</button><span id="peer"></span></header>
+<div class="scroll" id="msgs"></div>
+<footer><input id="text" placeholder="Message"><button id="send">Send</button></footer>
+</section>
+
+<section id="settings" hidden>
+<header><button id="done">←</button><span>Settings</span></header>
+<div class="scroll">
 <input id="url" placeholder="wss://private-relay.YOURNAME.workers.dev">
-<textarea id="pub" placeholder="CA public key (admin: tap Create CA)"></textarea>
-<input id="name" placeholder="your device name, e.g. rahul-phone">
+<textarea id="pub" placeholder="CA public key"></textarea>
+<input id="name" placeholder="your device name">
 <button id="join">Join / Connect</button>
-<input id="to" placeholder="send to (device name)"><input id="text" placeholder="message">
-<button id="send">Send</button>
 <details><summary>Admin</summary>
 <button id="ca">Create CA (only once, ever)</button>
 <label>ca.json <input id="file" type="file"></label>
@@ -19,52 +56,148 @@ input,button,textarea{font:inherit;width:100%;box-sizing:border-box;padding:8px;
 <div id="list"></div>
 <button id="invite">Make invite link</button>
 </details>
-<pre id="log"></pre>
+<div id="log"></div>
+</div>
+</section>
+
 <script type="module">
 import { RelayClient, createCA, issueCertificate } from './relay-worker.js';
 const $ = (id) => document.getElementById(id);
-const log = (s) => $('log').textContent += s + '\n';
+const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+const log = (s) => { $('log').prepend(el('div', '', s)); $('banner').textContent = s; };
 const fields = ['url', 'pub', 'name'];
-const saved = location.hash ? JSON.parse(atob(location.hash.slice(1))) : JSON.parse(localStorage.relay || '{}');
-fields.forEach((f) => $(f).value = saved[f] || $(f).value);
-let device, busy;
+let saved = read('relay');
+try { if (location.hash) saved = { ...saved, ...JSON.parse(atob(location.hash.slice(1))) }; } catch {}
+fields.forEach((f) => $(f).value = saved[f] || '');
+let device, busy, open = null, chats = {};
+
+const page = (id) => ['home', 'chat', 'settings'].forEach((p) => $(p).hidden = p !== id);
+const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.floor(m / 60) + 'h' : Math.floor(m / 1440) + 'd'; };
+
+function drawList() {
+  const ids = new Set([...Object.keys(chats), ...(device?.online || [])]);
+  ids.delete(device?.id);
+  const last = (id) => chats[id]?.msgs.at(-1);
+  $('chats').replaceChildren(...[...ids].sort((a, b) => (last(b)?.t || 0) - (last(a)?.t || 0)).map((id) => {
+    const row = el('button', 'row' + (chats[id]?.unread ? ' unread' : ''));
+    const av = el('div', 'av' + (device?.online.has(id) ? ' on' : ''), id[0].toUpperCase());
+    av.style.background = `hsl(${hue(id)} 65% 50%)`;
+    const m = last(id), mid = el('div', 'mid');
+    mid.append(el('div', '')); mid.firstChild.append(el('b', '', id));
+    mid.append(el('div', '', m ? (m.out ? 'You: ' : '') + m.text : 'Tap to say hi'));
+    row.append(av, mid, el('small', '', m ? ago(m.t) : ''));
+    row.onclick = () => show(id);
+    return row;
+  }));
+  if (!ids.size) $('chats').append(el('p', '', 'No chats yet. Tap ＋ or wait for a friend to come online.'));
+}
+function drawChat() {
+  $('msgs').replaceChildren(...(chats[open]?.msgs || []).map((m) => el('div', m.out ? 'out' : '', m.text)));
+  $('msgs').scrollTop = $('msgs').scrollHeight;
+}
+// History is AES-GCM encrypted with a non-extractable key that never leaves this browser
+let vault, saving = Promise.resolve();
+async function openHistory(d) {
+  if (vault) return;
+  await d.loadKeys();
+  let key = await d.store.get('histkey');
+  if (!key) {
+    key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    await d.store.set('histkey', key);
+  }
+  const box = await d.store.get('history');
+  if (box) chats = JSON.parse(new TextDecoder().decode(
+    await crypto.subtle.decrypt({ name: 'AES-GCM', iv: box.iv }, key, box.ct)));
+  vault = { key, store: d.store };
+  const old = 'chats:' + d.id; // move earlier unencrypted chats, then delete them
+  if (localStorage.getItem(old)) {
+    chats = { ...read(old), ...chats };
+    await save();
+    localStorage.removeItem(old);
+  }
+  drawList();
+}
+function save() {
+  if (!vault) return saving;
+  const data = new TextEncoder().encode(JSON.stringify(chats));
+  const next = saving.then(async () => {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, vault.key, data);
+    await vault.store.set('history', { iv, ct });
+  });
+  saving = next.catch((e) => log('Error saving chats: ' + e.message));
+  return next;
+}
+function add(id, text, out) {
+  const c = chats[id] ??= { msgs: [] };
+  c.msgs = [...c.msgs, { text, out, t: Date.now() }].slice(-200);
+  if (!out && open !== id) c.unread = true;
+  drawList(); if (open === id) drawChat();
+  return save();
+}
+function show(id) {
+  open = id; if (chats[id]) chats[id].unread = false;
+  save(); $('peer').textContent = id; page('chat'); drawChat();
+}
+
 const make = () => {
-  localStorage.relay = JSON.stringify(Object.fromEntries(fields.map((f) => [f, $(f).value.trim()])));
+  try { localStorage.relay = JSON.stringify(Object.fromEntries(fields.map((f) => [f, $(f).value.trim()]))); } catch {}
   return device ??= new RelayClient({
     url: $('url').value.trim(), id: $('name').value.trim(), caPublicKey: JSON.parse($('pub').value),
-    onMessage: (m) => log(`${m.from}: ${m.text}`),
-    onPresence: (id, on) => log(`${id} is ${on ? 'online' : 'offline'}`),
+    onMessage: (m) => add(m.from, m.text, false),
+    onPresence: () => drawList(),
   });
 };
 const on = (id, fn) => $(id).onclick = async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); } };
-const caKey = async () => JSON.parse(await $('file').files[0].text()).privateKey;
+const caKey = async () => {
+  if (!$('file').files[0]) throw new Error('Choose ca.json first');
+  return JSON.parse(await $('file').files[0].text()).privateKey;
+};
+async function join() {
+  if (busy) return; busy = true;
+  try {
+    const d = make();
+    await openHistory(d);
+    if (await d.store.get('cert')) await d.start();
+    else await d.requestAccess((code) => log(`Tell the admin your name and code: ${code}`));
+    log('Connecting…');
+    d.ws.addEventListener('message', (e) => {
+      if (!e.data.includes('"welcome"')) return;
+      $('status').textContent = '· ' + d.id; $('banner').textContent = ''; log('Connected ✅');
+      $('banner').textContent = ''; setTimeout(drawList);
+    });
+    d.ws.addEventListener('close', (e) => { $('status').textContent = '· offline'; log(`Disconnected: ${e.code} ${e.reason}`); });
+  } catch (e) { busy = false; throw e; }
+}
 
+on('join', join);
+on('gear', () => page('settings'));
+on('done', () => page('home'));
+on('back', () => { open = null; page('home'); drawList(); });
+on('new', () => { const id = prompt('Friend’s device name')?.trim(); if (/^[\w-]{1,32}$/.test(id || '')) show(id); });
+on('send', async () => {
+  const text = $('text').value.trim();
+  if (!vault) { log('Error: join first in Settings'); return page('home'); }
+  if (!text) return;
+  await device.send(open, text);
+  $('text').value = ''; add(open, text, true);
+});
+$('text').onkeydown = (e) => e.key === 'Enter' && $('send').click();
 $('file').onchange = async () => {
   try {
     $('pub').value = JSON.stringify(JSON.parse(await $('file').files[0].text()).publicKey);
     log('CA public key filled from ca.json');
   } catch { log('Error: this ca.json is empty or broken'); }
 };
-
-on('join', async () => {
-  if (busy) return; busy = true;
-  try {
-    const d = make();
-    await d.loadKeys();
-    if (await d.store.get('cert')) await d.start();
-    else await d.requestAccess((code) => log(`Tell the admin your name and code: ${code}`));
-    log('Connecting…');
-    d.ws?.addEventListener('message', (e) => e.data.includes('"welcome"') && log('Connected ✅ now you can Admin login'));
-    d.ws?.addEventListener('close', (e) => log(`Disconnected: ${e.code} ${e.reason || '(check the Worker address and CA_PUB)'}`));
-  } catch (e) { busy = false; throw e; }
-});
-on('send', async () => { await device.send($('to').value.trim(), $('text').value); log('me: ' + $('text').value); $('text').value = ''; });
 on('ca', async () => {
+  if (!confirm('Make a NEW CA? Your current ca.json and devices stop working.')) return;
   const ca = await createCA();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(ca)])); a.download = 'ca.json'; a.click();
   $('pub').value = JSON.stringify(ca.publicKey);
-  log('Saved ca.json (keep it secret). Put the text in the CA public key box into the CA_PUB secret.');
+  log('Saved ca.json. Put the CA public key box text into the CA_PUB secret.');
 });
 on('first', async () => {
   const d = make();
@@ -75,8 +208,7 @@ on('login', async () => { await device.adminLogin($('token').value); log('Admin 
 on('reqs', async () => {
   const list = await device.listRequests();
   $('list').replaceChildren(...list.map((r) => {
-    const b = document.createElement('button');
-    b.textContent = `${r.req.id} · ${r.code}`;
+    const b = el('button', '', `${r.req.id} · ${r.code}`);
     b.onclick = async () => {
       if (!confirm(`Approve ${r.req.id} with code ${r.code}?`)) return;
       try { await device.approve(r, await caKey()); b.remove(); log('Approved ' + r.req.id); }
@@ -87,4 +219,14 @@ on('reqs', async () => {
   if (!list.length) log('No requests');
 });
 on('invite', () => log(location.origin + location.pathname + '#' + btoa(JSON.stringify({ url: $('url').value.trim(), pub: $('pub').value.trim() }))));
+
+drawList();
+// reconnect by itself if this device is already set up
+if (fields.every((f) => $(f).value)) {
+  try {
+    const d = make();
+    await openHistory(d);
+    if (await d.store.get('cert')) await join(); else page('settings');
+  } catch (e) { log('Error: ' + e.message); page('settings'); }
+} else page('settings');
 </script>
