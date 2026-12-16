@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Private relay</title>
+<style>:root{color-scheme:light dark}body{font:16px system-ui;max-width:480px;margin:auto;padding:16px}
+input,button,textarea{font:inherit;width:100%;box-sizing:border-box;padding:8px;margin:4px 0}pre{white-space:pre-wrap;word-break:break-all}</style>
+<input id="url" placeholder="wss://private-relay.YOURNAME.workers.dev">
+<textarea id="pub" placeholder="CA public key (admin: tap Create CA)"></textarea>
+<input id="name" placeholder="your device name, e.g. rahul-phone">
+<button id="join">Join / Connect</button>
+<input id="to" placeholder="send to (device name)"><input id="text" placeholder="message">
+<button id="send">Send</button>
+<details><summary>Admin</summary>
+<button id="ca">Create CA (only once, ever)</button>
+<label>ca.json <input id="file" type="file"></label>
+<button id="first">Set up this as first admin device</button>
+<input id="token" type="password" placeholder="ADMIN_TOKEN">
+<button id="login">Admin login</button>
+<button id="reqs">Show requests</button>
+<div id="list"></div>
+<button id="invite">Make invite link</button>
+</details>
+<pre id="log"></pre>
+<script type="module">
+import { RelayClient, createCA, issueCertificate } from './relay-worker.js';
+const $ = (id) => document.getElementById(id);
+const log = (s) => $('log').textContent += s + '\n';
+const fields = ['url', 'pub', 'name'];
+const saved = location.hash ? JSON.parse(atob(location.hash.slice(1))) : JSON.parse(localStorage.relay || '{}');
+fields.forEach((f) => $(f).value = saved[f] || $(f).value);
+let device, busy;
+const make = () => {
+  localStorage.relay = JSON.stringify(Object.fromEntries(fields.map((f) => [f, $(f).value.trim()])));
+  return device ??= new RelayClient({
+    url: $('url').value.trim(), id: $('name').value.trim(), caPublicKey: JSON.parse($('pub').value),
+    onMessage: (m) => log(`${m.from}: ${m.text}`),
+    onPresence: (id, on) => log(`${id} is ${on ? 'online' : 'offline'}`),
+  });
+};
+const on = (id, fn) => $(id).onclick = async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); } };
+const caKey = async () => JSON.parse(await $('file').files[0].text()).privateKey;
+
+on('join', async () => {
+  if (busy) return; busy = true;
+  try {
+    const d = make();
+    await d.loadKeys();
+    if (await d.store.get('cert')) await d.start();
+    else await d.requestAccess((code) => log(`Tell the admin your name and code: ${code}`));
+    log('Connecting…');
+  } catch (e) { busy = false; throw e; }
+});
+on('send', async () => { await device.send($('to').value.trim(), $('text').value); log('me: ' + $('text').value); $('text').value = ''; });
+on('ca', async () => {
+  const ca = await createCA();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(ca)])); a.download = 'ca.json'; a.click();
+  $('pub').value = JSON.stringify(ca.publicKey);
+  log('Saved ca.json (keep it secret). Put the text in the CA public key box into the CA_PUB secret.');
+});
+on('first', async () => {
+  const d = make();
+  await d.install(await issueCertificate(await caKey(), await d.enrollRequest()));
+  log('Done. Now tap Join / Connect.');
+});
+on('login', async () => { await device.adminLogin($('token').value); log('Admin logged in'); });
+on('reqs', async () => {
+  const list = await device.listRequests();
+  $('list').replaceChildren(...list.map((r) => {
+    const b = document.createElement('button');
+    b.textContent = `${r.req.id} · ${r.code}`;
+    b.onclick = async () => {
+      if (!confirm(`Approve ${r.req.id} with code ${r.code}?`)) return;
+      try { await device.approve(r, await caKey()); b.remove(); log('Approved ' + r.req.id); }
+      catch (e) { log('Error: ' + e.message); }
+    };
+    return b;
+  }));
+  if (!list.length) log('No requests');
+});
+on('invite', () => log(location.origin + location.pathname + '#' + btoa(JSON.stringify({ url: $('url').value.trim(), pub: $('pub').value.trim() }))));
+</script>
