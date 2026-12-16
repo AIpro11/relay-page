@@ -24,8 +24,6 @@
  *   const req  = await device.enrollRequest();               // on the device
  *   const cert = await issueCertificate(ca.privateKey, req); // admin, after checking the device
  *   await device.install(cert); await device.start();        // on the device
- * Join password (required, 8+ chars, new devices must type it):
- *         npx wrangler secret put JOIN_PASSWORD
  * Admin devices (only these device ids ever see the admin section):
  *         npx wrangler secret put ADMIN_IDS   // e.g. arjit,arjit-laptop  (comma separated)
  *         Only these devices see the admin section, and only there is ca.json asked for.
@@ -179,12 +177,6 @@ export class Room {
       if (!c || revoked.includes(c.serial) || (await this.state.storage.get('revoked:' + c.serial)) ||
           !(await verify(c.sign, m.sig, `${nonce}|${id}`).catch(() => false)))
         return ws.close(4001, 'bad certificate');
-      // Devices enrolled before passwords must register one time (remembered per device key)
-      if ((await this.state.storage.get('pw:' + id)) !== c.sign.x) {
-        const bad = await this.checkPassword(ws, m.password);
-        if (bad) return ws.close(...bad);
-        await this.state.storage.put('pw:' + id, c.sign.x);
-      }
       for (const old of this.state.getWebSockets(id))
         if (old !== ws && old.deserializeAttachment().ready) old.close(4000, 'replaced');
       await this.state.storage.put('cert:' + id, m.cert);
@@ -196,7 +188,7 @@ export class Room {
       this.broadcast({ t: 'presence', id, online: true }, ws);
       return;
     }
-    if (!ready && m.t === 'enroll') return this.enroll(ws, id, m.req, m.password);
+    if (!ready && m.t === 'enroll') return this.enroll(ws, id, m.req);
     if (ready && exp <= Date.now()) return ws.close(4001, 'certificate expired');
     if (!ready) return;
     if (typeof m.t === 'string' && m.t.startsWith('admin')) return this.admin(ws, m);
@@ -223,29 +215,9 @@ export class Room {
     }
   }
 
-  // Returns [code, reason] on failure. 5 wrong tries from one address locks it for 15 minutes
-  async checkPassword(ws, password) {
-    const store = this.state.storage;
-    const key = 'joinfail:' + (ws.deserializeAttachment().ip || 'unknown');
-    let f = (await store.get(key)) || { n: 0, at: 0 };
-    if (Date.now() - f.at > 15 * 60000) f = { n: 0, at: 0 };
-    if (f.n >= 5) return [4003, 'too many tries, wait 15 minutes'];
-    const secret = this.env.JOIN_PASSWORD || '';
-    if (secret.length < 8) return [4001, 'joining is off: set JOIN_PASSWORD'];
-    if (!password) return [4001, 'password needed'];
-    if (!(await sameSecret(String(password), secret))) {
-      await store.put(key, { n: f.n + 1, at: Date.now() });
-      return [4001, 'wrong password'];
-    }
-    await store.delete(key);
-    return null;
-  }
-
   // Unauthenticated: can only file a request or collect an approved certificate
-  async enroll(ws, id, req, password) {
+  async enroll(ws, id, req) {
     const store = this.state.storage;
-    const bad = await this.checkPassword(ws, password);
-    if (bad) return ws.close(...bad);
     const pub = (k) => k && k.kty === 'EC' && k.crv === 'P-256' && !k.d &&
       typeof k.x === 'string' && typeof k.y === 'string' && k.x.length < 64 && k.y.length < 64;
     if (!req || req.id !== id || !pub(req.sign) || !pub(req.dh)) return ws.close(4001, 'bad request');
@@ -254,10 +226,7 @@ export class Room {
     if (approved) {
       const c = JSON.parse(approved.body);
       if (c.sign.x === req.sign.x && c.sign.y === req.sign.y)
-      {
-        await store.put('pw:' + id, req.sign.x);
         return this.send(ws, { t: 'approved', cert: approved });
-      }
     }
     const existing = await store.get('cert:' + id) || approved;
     if (existing && JSON.parse(existing.body).exp > Date.now()) return ws.close(4003, 'id taken');
@@ -464,8 +433,7 @@ export class RelayClient {
   }
 
   // New device: ask to join, wait for approval, then connect
-  async requestAccess(onCode = console.log, password = '') {
-    this.password = password;
+  async requestAccess(onCode = console.log) {
     const req = await this.enrollRequest();
     onCode(await fingerprint(req));
     const cert = await new Promise((res, rej) => {
@@ -476,7 +444,7 @@ export class RelayClient {
         ws.onmessage = (e) => {
           if (e.data === 'pong') return;
           const m = JSON.parse(e.data);
-          if (m.t === 'challenge') ws.send(JSON.stringify({ t: 'enroll', req, password }));
+          if (m.t === 'challenge') ws.send(JSON.stringify({ t: 'enroll', req }));
           else if (m.t === 'approved') { done = true; ws.close(1000); res(m.cert); }
         };
         ws.onclose = (e) => {
@@ -532,7 +500,7 @@ export class RelayClient {
   handle(m) {
     if (m.t === 'challenge') {
       sign(this.keys.sign.privateKey, `${m.nonce}|${this.id}`)
-        .then((sig) => this.emit({ t: 'hello', cert: this.cert, sig, password: this.password }));
+        .then((sig) => this.emit({ t: 'hello', cert: this.cert, sig }));
     } else if (m.t === 'welcome') {
       this.online = new Set(m.online);
       this.flushAll();
