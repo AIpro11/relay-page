@@ -54,6 +54,8 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <button id="login">Admin login</button>
 <button id="reqs">Show requests</button>
 <div id="list"></div>
+<button id="devs">Remove a device</button>
+<div id="devlist"></div>
 <button id="invite">Make invite link</button>
 </details>
 <div id="log"></div>
@@ -160,15 +162,24 @@ async function join() {
   try {
     const d = make();
     await openHistory(d);
+    log('Connecting…');
+    const waiting = $('log').firstChild;
+    const connect = d.connect.bind(d);
+    d.connect = () => { // watch every connection, including automatic reconnects
+      connect();
+      d.ws.addEventListener('message', (e) => {
+        if (e.data === 'pong' || JSON.parse(e.data).t !== 'welcome') return;
+        waiting.remove();
+        $('status').textContent = '· ' + d.id; $('banner').textContent = '';
+        setTimeout(drawList);
+      });
+      d.ws.addEventListener('close', (e) => {
+        $('status').textContent = '· offline';
+        log(`Disconnected: ${e.code} ${e.reason}`);
+      });
+    };
     if (await d.store.get('cert')) await d.start();
     else await d.requestAccess((code) => log(`Tell the admin your name and code: ${code}`));
-    log('Connecting…');
-    d.ws.addEventListener('message', (e) => {
-      if (!e.data.includes('"welcome"')) return;
-      $('status').textContent = '· ' + d.id; $('banner').textContent = ''; log('Connected ✅');
-      $('banner').textContent = ''; setTimeout(drawList);
-    });
-    d.ws.addEventListener('close', (e) => { $('status').textContent = '· offline'; log(`Disconnected: ${e.code} ${e.reason}`); });
   } catch (e) { busy = false; throw e; }
 }
 
@@ -217,6 +228,20 @@ on('reqs', async () => {
     return b;
   }));
   if (!list.length) log('No requests');
+});
+on('devs', async () => {
+  if (!device) throw new Error('Join and Admin login first');
+  const list = (await device.listDevices()).filter((x) => x.id !== device.id);
+  $('devlist').replaceChildren(...list.map((x) => {
+    const b = el('button', '', `Remove ${x.id}${x.online ? ' (online)' : ''}`);
+    b.onclick = async () => {
+      if (!confirm(`Remove ${x.id} from your network?`)) return;
+      try { await device.revoke(x.id); device.online.delete(x.id); b.remove(); drawList(); log('Removed ' + x.id); }
+      catch (e) { log('Error: ' + e.message); }
+    };
+    return b;
+  }));
+  if (!list.length) log('No other devices');
 });
 on('invite', () => log(location.origin + location.pathname + '#' + btoa(JSON.stringify({ url: $('url').value.trim(), pub: $('pub').value.trim() }))));
 
