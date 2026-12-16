@@ -179,6 +179,12 @@ export class Room {
       if (!c || revoked.includes(c.serial) || (await this.state.storage.get('revoked:' + c.serial)) ||
           !(await verify(c.sign, m.sig, `${nonce}|${id}`).catch(() => false)))
         return ws.close(4001, 'bad certificate');
+      // Devices enrolled before passwords must register one time (remembered per device key)
+      if ((await this.state.storage.get('pw:' + id)) !== c.sign.x) {
+        const bad = await this.checkPassword(ws, m.password);
+        if (bad) return ws.close(...bad);
+        await this.state.storage.put('pw:' + id, c.sign.x);
+      }
       for (const old of this.state.getWebSockets(id))
         if (old !== ws && old.deserializeAttachment().ready) old.close(4000, 'replaced');
       await this.state.storage.put('cert:' + id, m.cert);
@@ -217,21 +223,29 @@ export class Room {
     }
   }
 
-  // Unauthenticated: can only file a request or collect an approved certificate
-  async enroll(ws, id, req, password) {
+  // Returns [code, reason] on failure. 5 wrong tries from one address locks it for 15 minutes
+  async checkPassword(ws, password) {
     const store = this.state.storage;
-    // Join password: 5 wrong tries from one address locks it out for 15 minutes
     const key = 'joinfail:' + (ws.deserializeAttachment().ip || 'unknown');
     let f = (await store.get(key)) || { n: 0, at: 0 };
     if (Date.now() - f.at > 15 * 60000) f = { n: 0, at: 0 };
-    if (f.n >= 5) return ws.close(4003, 'too many tries, wait 15 minutes');
+    if (f.n >= 5) return [4003, 'too many tries, wait 15 minutes'];
     const secret = this.env.JOIN_PASSWORD || '';
-    if (secret.length < 8) return ws.close(4001, 'joining is off: set JOIN_PASSWORD');
-    if (!(await sameSecret(String(password ?? ''), secret))) {
+    if (secret.length < 8) return [4001, 'joining is off: set JOIN_PASSWORD'];
+    if (!password) return [4001, 'password needed'];
+    if (!(await sameSecret(String(password), secret))) {
       await store.put(key, { n: f.n + 1, at: Date.now() });
-      return ws.close(4001, 'wrong password');
+      return [4001, 'wrong password'];
     }
     await store.delete(key);
+    return null;
+  }
+
+  // Unauthenticated: can only file a request or collect an approved certificate
+  async enroll(ws, id, req, password) {
+    const store = this.state.storage;
+    const bad = await this.checkPassword(ws, password);
+    if (bad) return ws.close(...bad);
     const pub = (k) => k && k.kty === 'EC' && k.crv === 'P-256' && !k.d &&
       typeof k.x === 'string' && typeof k.y === 'string' && k.x.length < 64 && k.y.length < 64;
     if (!req || req.id !== id || !pub(req.sign) || !pub(req.dh)) return ws.close(4001, 'bad request');
@@ -240,7 +254,10 @@ export class Room {
     if (approved) {
       const c = JSON.parse(approved.body);
       if (c.sign.x === req.sign.x && c.sign.y === req.sign.y)
+      {
+        await store.put('pw:' + id, req.sign.x);
         return this.send(ws, { t: 'approved', cert: approved });
+      }
     }
     const existing = await store.get('cert:' + id) || approved;
     if (existing && JSON.parse(existing.body).exp > Date.now()) return ws.close(4003, 'id taken');
@@ -448,6 +465,7 @@ export class RelayClient {
 
   // New device: ask to join, wait for approval, then connect
   async requestAccess(onCode = console.log, password = '') {
+    this.password = password;
     const req = await this.enrollRequest();
     onCode(await fingerprint(req));
     const cert = await new Promise((res, rej) => {
@@ -475,6 +493,7 @@ export class RelayClient {
   }
 
   async start() {
+    this.stopped = false;
     await this.loadKeys();
     this.cert = await this.store.get('cert');
     if (!this.cert) throw new Error('Device not enrolled');
@@ -513,7 +532,7 @@ export class RelayClient {
   handle(m) {
     if (m.t === 'challenge') {
       sign(this.keys.sign.privateKey, `${m.nonce}|${this.id}`)
-        .then((sig) => this.emit({ t: 'hello', cert: this.cert, sig }));
+        .then((sig) => this.emit({ t: 'hello', cert: this.cert, sig, password: this.password }));
     } else if (m.t === 'welcome') {
       this.online = new Set(m.online);
       this.flushAll();
