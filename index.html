@@ -70,7 +70,7 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <textarea id="pub" placeholder="CA public key"></textarea>
 <input id="name" placeholder="your device name">
 <input id="dname" maxlength="32" placeholder="Display name (friends see this)">
-<input id="pass" type="password" placeholder="Join password (new devices only)" autocomplete="off">
+<input id="pass" type="password" placeholder="Join password" autocomplete="off">
 <button id="join">Join / Connect</button>
 <label class="sw"><span>Notifications</span><input id="notify" type="checkbox"></label>
 <div>Delete messages older than</div>
@@ -313,20 +313,23 @@ async function join() {
       d.ws.addEventListener('message', (e) => {
         if (e.data === 'pong' || JSON.parse(e.data).t !== 'welcome') return;
         waiting.remove();
+        $('pass').value = ''; $('pass').placeholder = '********** (password saved)';
+        d.store.set('pwdone', true);
         $('status').textContent = '· ' + d.id; $('banner').textContent = '';
         setTimeout(() => { drawList(); tellAll(); });
       });
       d.ws.addEventListener('close', (e) => {
         $('status').textContent = '· offline'; isAdmin = false; drawAdmin();
         log(`Disconnected: ${e.code} ${e.reason}`);
+        if (e.code === 4001 || e.code === 4003) { d.stop(); busy = false; page('settings'); }
       });
     };
     }
+    d.password = $('pass').value;
     if (await d.store.get('cert')) await d.start();
     else {
       if (!$('pass').value) throw new Error('Enter the join password first');
       await d.requestAccess((code) => log(`Tell the admin your name and code: ${code}`), $('pass').value);
-      $('pass').value = '';
     }
   } catch (e) { busy = false; throw e; }
 }
@@ -486,6 +489,7 @@ if (fields.every((f) => $(f).value)) {
   try {
     const d = make();
     await openHistory(d);
+    if (await d.store.get('pwdone')) $('pass').placeholder = '********** (password saved)';
     if (await d.store.get('cert')) await join(); else page('settings');
   } catch (e) { log('Error: ' + e.message); page('settings'); }
 } else page('settings');
