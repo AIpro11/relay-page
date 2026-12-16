@@ -39,6 +39,16 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 #sheet .card{width:100%;max-width:560px;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
 #sheet .card b{display:block;padding:4px 4px 8px}
 #sheet .danger{color:#f23f43}
+#pub{resize:none}#pub:not(:placeholder-shown){display:none}
+#dlg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:20px;z-index:20}
+#dlg .card{width:100%;max-width:360px;background:var(--bg);border-radius:18px;padding:18px}
+#dlg p{margin:0 0 12px}
+.btns{display:flex;gap:8px}
+#dlgOk{background:var(--me);color:#fff}
+.seg{display:flex;gap:6px}
+.seg button.sel{background:var(--me);color:#fff}
+.filebtn{display:block;background:var(--soft);border-radius:12px;padding:11px;margin:4px 0;text-align:center}
+.filebtn input{display:none}
 </style>
 
 <section id="home">
@@ -63,16 +73,16 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <input id="pass" type="password" placeholder="Join password (new devices only)" autocomplete="off">
 <button id="join">Join / Connect</button>
 <label class="sw"><span>Notifications</span><input id="notify" type="checkbox"></label>
-<label>Delete messages older than
-<select id="keep"><option value="30">30 days</option><option value="14">14 days</option><option value="7">7 days</option></select></label>
+<div>Delete messages older than</div>
+<div class="seg" id="keep"><button data-d="30">30 days</button><button data-d="14">14 days</button><button data-d="7">7 days</button></div>
 <details id="setup" hidden><summary>First-time setup</summary>
 <button id="ca">Create CA (only once, ever)</button>
-<label>ca.json <input id="file" type="file"></label>
+<label class="filebtn"><span>📄 Choose ca.json</span><input id="file" type="file"></label>
 <button id="first">Set up this as first admin device (with ca.json)</button>
 </details>
 <button id="adminBtn" hidden>Admin</button>
 <div id="adminBox" hidden>
-<label>ca.json (needed to approve people) <input id="file2" type="file"></label>
+<label class="filebtn"><span>📄 Choose ca.json (to approve people)</span><input id="file2" type="file"></label>
 <input id="token" type="password" placeholder="ADMIN_TOKEN">
 <button id="login">Admin login</button>
 <button id="reqs">Show requests</button>
@@ -84,6 +94,9 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <div id="log"></div>
 </div>
 </section>
+
+<div id="dlg" hidden><div class="card"><p id="dlgText"></p><input id="dlgInput" autocomplete="off" hidden>
+<div class="btns"><button id="dlgCancel">Cancel</button><button id="dlgOk">OK</button></div></div></div>
 
 <div id="sheet" hidden><div class="card"><b id="sheetTitle"></b>
 <button id="ig">Ignore</button><button id="bl" class="danger">Block</button><button id="cx">Cancel</button></div></div>
@@ -120,6 +133,19 @@ async function tell(id) {
 }
 const tellAll = () => device?.online.forEach(tell);
 
+// Resolves to true/false, or with input: the typed text/null
+function ask(text, input = false) {
+  return new Promise((done) => {
+    const field = $('dlgInput');
+    $('dlgText').textContent = text; field.hidden = !input; field.value = '';
+    $('dlg').hidden = false;
+    if (input) field.focus();
+    const close = (ok) => { $('dlg').hidden = true; done(input ? (ok ? field.value : null) : ok); };
+    $('dlgOk').onclick = () => close(true);
+    $('dlgCancel').onclick = () => close(false);
+    field.onkeydown = (e) => e.key === 'Enter' && close(true);
+  });
+}
 function drawPeer() {
   $('peer').replaceChildren(el('div', '', nick(open)), ...(people.nick[open] ? [el('div', 'sub', open)] : []));
 }
@@ -324,16 +350,18 @@ function prune() {
 }
 let days = '30';
 try { days = localStorage.getItem('keepDays') || days; } catch {}
-$('keep').value = days;
-$('keep').onchange = () => {
-  const next = $('keep').value;
-  if (Number(next) < Number(days) && !confirm(`Delete messages older than ${next} days now? This can’t be undone.`)) {
-    $('keep').value = days; return;
-  }
+function drawKeep() {
+  $('keep').value = days; // prune() reads this
+  for (const x of $('keep').children) x.classList.toggle('sel', x.dataset.d === days);
+}
+for (const x of $('keep').children) x.onclick = async () => {
+  const next = x.dataset.d;
+  if (Number(next) < Number(days) && !(await ask(`Delete messages older than ${next} days now? This can’t be undone.`))) return;
   days = next;
   try { localStorage.setItem('keepDays', days); } catch {}
-  prune();
+  drawKeep(); prune();
 };
+drawKeep();
 setInterval(prune, 3600000);
 document.addEventListener('visibilitychange', () => document.hidden || prune());
 
@@ -388,7 +416,7 @@ $('stitle').onclick = async () => {
 };
 on('done', () => page('home'));
 on('back', () => { open = null; page('home'); drawList(); });
-on('new', () => { const id = prompt('Friend’s device name')?.trim(); if (/^[\w-]{1,32}$/.test(id || '')) show(id); });
+on('new', async () => { const id = (await ask('Friend’s device name', true))?.trim(); if (/^[\w-]{1,32}$/.test(id || '')) show(id); });
 on('send', async () => {
   const text = $('text').value.trim();
   if (!vault) { log('Error: join first in Settings'); return page('home'); }
@@ -400,6 +428,9 @@ on('send', async () => {
   }, 6000);
 });
 $('text').onkeydown = (e) => e.key === 'Enter' && $('send').click();
+for (const id of ['file', 'file2']) $(id).addEventListener('change', () => {
+  $(id).previousElementSibling.textContent = '✅ ' + ($(id).files[0]?.name || 'No file');
+});
 $('file').onchange = async () => {
   try {
     $('pub').value = JSON.stringify(JSON.parse(await $('file').files[0].text()).publicKey);
@@ -407,7 +438,7 @@ $('file').onchange = async () => {
   } catch { log('Error: this ca.json is empty or broken'); }
 };
 on('ca', async () => {
-  if (!confirm('Make a NEW CA? Your current ca.json and devices stop working.')) return;
+  if (!(await ask('Make a NEW CA? Your current ca.json and devices stop working.'))) return;
   const ca = await createCA();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(ca)])); a.download = 'ca.json'; a.click();
@@ -425,7 +456,7 @@ on('reqs', async () => {
   $('list').replaceChildren(...list.map((r) => {
     const b = el('button', '', `${r.req.id} · ${r.code}`);
     b.onclick = async () => {
-      if (!confirm(`Approve ${r.req.id} with code ${r.code}?`)) return;
+      if (!(await ask(`Approve ${r.req.id} with code ${r.code}?`))) return;
       try { await device.approve(r, await caKey()); b.remove(); log('Approved ' + r.req.id); }
       catch (e) { log('Error: ' + e.message); }
     };
@@ -439,7 +470,7 @@ on('devs', async () => {
   $('devlist').replaceChildren(...list.map((x) => {
     const b = el('button', '', `Remove ${x.id}${x.online ? ' (online)' : ''}`);
     b.onclick = async () => {
-      if (!confirm(`Remove ${x.id} from your network?`)) return;
+      if (!(await ask(`Remove ${x.id} from your network?`))) return;
       try { await device.revoke(x.id); device.online.delete(x.id); b.remove(); drawList(); log('Removed ' + x.id); }
       catch (e) { log('Error: ' + e.message); }
     };
