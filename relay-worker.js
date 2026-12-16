@@ -103,8 +103,16 @@ const PENDING_TTL = 24 * 3600000;
 
 export default {
   async fetch(req, env) {
-    if (req.headers.get('Upgrade') !== 'websocket')
-      return new Response('WebSocket only', { status: 426 });
+    if (req.headers.get('Upgrade') !== 'websocket') {
+      let ca = 'MISSING';
+      if (env.CA_PUB) {
+        try {
+          const k = JSON.parse(env.CA_PUB);
+          ca = k.kty === 'EC' && k.x && k.y && !k.d ? 'OK' : 'WRONG KEY';
+        } catch { ca = 'NOT VALID JSON'; }
+      }
+      return new Response(`WebSocket only. CA_PUB: ${ca}`, { status: 426 });
+    }
     const id = new URL(req.url).searchParams.get('id') || '';
     if (!env.CA_PUB || !ID_RE.test(id)) return new Response('Unauthorized', { status: 401 });
     return env.ROOM.get(env.ROOM.idFromName('private-network')).fetch(req);
@@ -175,7 +183,10 @@ export class Room {
     if (ready && exp <= Date.now()) return ws.close(4001, 'certificate expired');
     if (!ready) return;
     if (typeof m.t === 'string' && m.t.startsWith('admin')) return this.admin(ws, m);
+    if (m.t === 'vapid') return this.send(ws, { t: 'vapid', key: (await this.vapid()).k });
+    if (m.t === 'sub') return this.subscribe(id, m.endpoint);
     if (!ID_RE.test(m.to || '')) return;
+    if (m.t === 'poke') return this.push(m.to);
 
     if (m.t === 'key') {
       const cert = await this.state.storage.get('cert:' + m.to);
@@ -221,6 +232,47 @@ export class Room {
       req: { id, sign: req.sign, dh: req.dh }, at: old?.at || Date.now(),
     });
     this.send(ws, { t: 'pending' });
+  }
+
+  // Push keys are made once and kept in the Durable Object
+  async vapid() {
+    let v = await this.state.storage.get('vapid');
+    if (!v) {
+      const p = await crypto.subtle.generateKey(EC_SIGN, true, ['sign', 'verify']);
+      v = {
+        jwk: await crypto.subtle.exportKey('jwk', p.privateKey),
+        k: b64(await crypto.subtle.exportKey('raw', p.publicKey)),
+      };
+      await this.state.storage.put('vapid', v);
+    }
+    return v;
+  }
+
+  async subscribe(id, endpoint) {
+    let u;
+    try { u = new URL(endpoint); } catch { return; }
+    const known = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
+    if (u.protocol === 'https:' && known.test(u.hostname)) await this.state.storage.put('push:' + id, u.href);
+  }
+
+  // Sends an empty push: no message text or sender name leaves the phones
+  async push(to) {
+    const store = this.state.storage;
+    const endpoint = await store.get('push:' + to);
+    if (!endpoint || Date.now() - ((await store.get('poked:' + to)) || 0) < 30000) return;
+    await store.put('poked:' + to, Date.now());
+    const v = await this.vapid();
+    const part = (o) => b64(enc.encode(JSON.stringify(o)));
+    const data = part({ typ: 'JWT', alg: 'ES256' }) + '.' + part({
+      aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 43200, sub: 'https://github.com',
+    });
+    const key = await crypto.subtle.importKey('jwk', v.jwk, EC_SIGN, false, ['sign']);
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { TTL: '86400', Urgency: 'high', Authorization: `vapid t=${data}.${await sign(key, data)}, k=${v.k}` },
+    });
+    if (res.status === 404 || res.status === 410) await store.delete('push:' + to);
+    else if (!res.ok) console.log('push failed', res.status);
   }
 
   async admin(ws, m) {
@@ -280,6 +332,7 @@ export class Room {
       await store.put('revoked:' + serial, m.id);
       await store.delete('cert:' + m.id);
       await store.delete('approved:' + m.id);
+      await store.delete('push:' + m.id);
       for (const w of this.state.getWebSockets(m.id)) w.close(4001, 'revoked');
       this.broadcast({ t: 'presence', id: m.id, online: false });
       return reply(true, serial);

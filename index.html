@@ -46,6 +46,7 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <textarea id="pub" placeholder="CA public key"></textarea>
 <input id="name" placeholder="your device name">
 <button id="join">Join / Connect</button>
+<button id="notify">Turn on notifications</button>
 <details><summary>Admin</summary>
 <button id="ca">Create CA (only once, ever)</button>
 <label>ca.json <input id="file" type="file"></label>
@@ -96,7 +97,7 @@ function drawList() {
   if (!ids.size) $('chats').append(el('p', '', 'No chats yet. Tap ＋ or wait for a friend to come online.'));
 }
 function drawChat() {
-  $('msgs').replaceChildren(...(chats[open]?.msgs || []).map((m) => el('div', m.out ? 'out' : '', m.text)));
+  $('msgs').replaceChildren(...(chats[open]?.msgs || []).map((m) => el('div', m.out ? 'out' : '', m.text + (m.mid ? (m.done ? '  ✓✓' : '  ✓') : ''))));
   $('msgs').scrollTop = $('msgs').scrollHeight;
 }
 // History is AES-GCM encrypted with a non-extractable key that never leaves this browser
@@ -132,9 +133,9 @@ function save() {
   saving = next.catch((e) => log('Error saving chats: ' + e.message));
   return next;
 }
-function add(id, text, out) {
+function add(id, text, out, mid) {
   const c = chats[id] ??= { msgs: [] };
-  c.msgs = [...c.msgs, { text, out, t: Date.now() }].slice(-200);
+  c.msgs = [...c.msgs, { text, out, mid, t: Date.now() }].slice(-200);
   if (!out && open !== id) c.unread = true;
   drawList(); if (open === id) drawChat();
   return save();
@@ -164,6 +165,15 @@ async function join() {
     await openHistory(d);
     log('Connecting…');
     const waiting = $('log').firstChild;
+    const handle = d.handle.bind(d);
+    d.handle = (m) => { // an ack means the friend's phone has saved the message
+      handle(m);
+      if (m.t === 'vapid') return gotKey?.(m.key);
+      if (m.t !== 'ack') return;
+      const sent = chats[m.from]?.msgs.find((x) => x.mid === m.mid);
+      if (!sent || sent.done) return;
+      sent.done = true; save(); if (open === m.from) drawChat();
+    };
     const connect = d.connect.bind(d);
     d.connect = () => { // watch every connection, including automatic reconnects
       connect();
@@ -183,7 +193,26 @@ async function join() {
   } catch (e) { busy = false; throw e; }
 }
 
+let gotKey;
 on('join', join);
+on('notify', async () => {
+  if (device?.ws?.readyState !== 1) throw new Error('Connect first');
+  if (!('PushManager' in window)) throw new Error('This browser has no push support');
+  if (await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked');
+  await navigator.serviceWorker.register('./sw.js');
+  const reg = await navigator.serviceWorker.ready;
+  const key = await new Promise((res, rej) => {
+    gotKey = res;
+    setTimeout(() => rej(new Error('No answer: is the new Worker deployed?')), 5000);
+    device.emit({ t: 'vapid' });
+  });
+  const sub = await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)),
+  });
+  device.emit({ t: 'sub', endpoint: sub.endpoint });
+  log('Notifications are on');
+});
 on('gear', () => page('settings'));
 on('done', () => page('home'));
 on('back', () => { open = null; page('home'); drawList(); });
@@ -192,8 +221,11 @@ on('send', async () => {
   const text = $('text').value.trim();
   if (!vault) { log('Error: join first in Settings'); return page('home'); }
   if (!text) return;
-  await device.send(open, text);
-  $('text').value = ''; add(open, text, true);
+  const to = open, mid = await device.send(to, text);
+  $('text').value = ''; add(to, text, true, mid);
+  setTimeout(() => { // still not delivered: ask the Worker to notify the friend
+    if (!chats[to]?.msgs.find((x) => x.mid === mid)?.done) device.emit({ t: 'poke', to });
+  }, 6000);
 });
 $('text').onkeydown = (e) => e.key === 'Enter' && $('send').click();
 $('file').onchange = async () => {
