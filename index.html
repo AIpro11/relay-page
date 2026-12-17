@@ -54,6 +54,8 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 .seg button.sel{background:var(--me);color:#fff}
 .filebtn{display:block;background:var(--soft);border-radius:12px;padding:11px;margin:4px 0;text-align:center}
 .filebtn input{display:none}
+/* Custom background: a veil of the theme colour keeps text readable in light and dark */
+body.wall::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(color-mix(in srgb,var(--bg) 55%,transparent),color-mix(in srgb,var(--bg) 55%,transparent)),var(--wall) center/cover no-repeat}
 </style>
 
 <section id="home">
@@ -78,6 +80,8 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <input id="name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="your device name">
 <input id="dname" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="32" placeholder="Display name (friends see this)">
 <label class="filebtn"><span>🖼️ Change profile picture</span><input id="pfp" type="file" accept="image/*" hidden></label>
+<label class="filebtn"><span>🌄 Upload background</span><input id="wallFile" type="file" accept="image/*" hidden></label>
+<button id="wallClear" type="button" hidden>Remove background</button>
 <button id="join">Join / Connect</button>
 <label class="sw"><span>Notifications</span><input id="notify" type="checkbox"></label>
 <div>Delete messages older than</div>
@@ -645,7 +649,73 @@ const gifPicker = createGifPicker({
     $('text').value = ''; syncGif();
   },
 });
-on('gifBtn', () => gifPicker.open($('text').value.trim()));
+on('gifBtn', () => {
+  $('gifSheet')?.removeAttribute('hidden'); // in case a swipe hid it last time
+  return gifPicker.open($('text').value.trim());
+});
+
+// ── Swipe down to close the GIF window ──
+function closeGifs() {
+  const sheet = $('gifSheet');
+  if (!sheet) return;
+  sheet.click(); // same as tapping the dark area outside the card
+  const shown = () => sheet.isConnected && !sheet.hidden && getComputedStyle(sheet).display !== 'none';
+  if (shown()) gifPicker.close?.();
+  if (shown()) sheet.hidden = true;
+}
+let swipe = null;
+const settle = () => { if (swipe) swipe.card.style.transform = ''; swipe = null; };
+document.addEventListener('touchstart', (e) => {
+  settle();
+  const card = e.target.closest?.('#gifSheet .card');
+  if (!card || e.touches.length !== 1) return;
+  const list = e.target.closest('.gifscroll');
+  if (list && list.scrollTop > 0) return; // still scrolling back up through the results
+  swipe = { card, x: e.touches[0].clientX, y: e.touches[0].clientY, dy: 0 };
+}, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (!swipe) return;
+  const dx = e.touches[0].clientX - swipe.x, dy = e.touches[0].clientY - swipe.y;
+  if (!swipe.dy && (dy <= 0 || Math.abs(dx) > dy)) return settle(); // upward or sideways: leave it alone
+  swipe.dy = Math.max(dy, 1);
+  if (e.cancelable) e.preventDefault();
+  swipe.card.style.transform = `translateY(${swipe.dy}px)`;
+}, { passive: false });
+document.addEventListener('touchend', () => {
+  const far = swipe?.dy > 90;
+  settle();
+  if (far) closeGifs();
+});
+document.addEventListener('touchcancel', settle);
+
+// ── Custom background: stays on this device, never sent anywhere ──
+function drawWall(data) {
+  document.body.classList.toggle('wall', !!data);
+  if (data) document.body.style.setProperty('--wall', `url("${data}")`);
+  else document.body.style.removeProperty('--wall');
+  $('wallClear').hidden = !data;
+}
+try { drawWall(localStorage.getItem('wallpaper')); } catch {}
+$('wallFile').onchange = async () => {
+  try {
+    const file = $('wallFile').files[0];
+    if (!file) return;
+    const img = await createImageBitmap(file);
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const data = c.toDataURL('image/jpeg', 0.8);
+    drawWall(data);
+    try { localStorage.setItem('wallpaper', data); log('Background updated'); }
+    catch { log('Background set for now, but there is no room to save it'); }
+  } catch { log('Error: could not read that image'); }
+  finally { $('wallFile').value = ''; }
+};
+$('wallClear').onclick = () => {
+  try { localStorage.removeItem('wallpaper'); } catch {}
+  drawWall(null);
+  log('Background removed');
+};
 
 // ── Long-press menu: Reply, Copy, Delete for me, Unsend for everyone ──
 const UNSEND_WINDOW = 6 * 3600000; // the Worker forgets message ids after 6 hours
