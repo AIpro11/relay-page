@@ -321,11 +321,15 @@ function ask(text, input = false) {
   });
 }
 function drawPeer() {
+  const off = !device?.online.has(open); // no calling someone who is offline
+  $('voice2').disabled = off;
+  $('voice2').style.opacity = off ? 0.35 : 1;
   $('peer').replaceChildren(el('div', '', nick(open)), ...(people.nick[open] ? [el('div', 'sub', open)] : []));
 }
 
 function drawList() {
   drawStatus();
+  if (open) drawPeer();
   const ids = new Set([...Object.keys(chats), ...(device?.online || [])]);
   ids.delete(device?.id);
   const last = (id) => chats[id]?.msgs.at(-1);
