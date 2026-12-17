@@ -535,6 +535,12 @@ const searching = (on) => {
 };
 $('findBtn').onclick = () => searching($('find').hidden);
 $('htitle').onclick = () => searching(true);
+// tapping anywhere outside the search bar returns the header to normal
+document.addEventListener('pointerdown', (e) => {
+  if ($('find').hidden) return;
+  if (e.target.closest('#find, #findBtn')) return;
+  searching(false);
+});
 $('find').oninput = () => drawList();
 $('cx').onclick = closeSheet;
 $('sheet').onclick = (e) => e.target === $('sheet') && closeSheet();
