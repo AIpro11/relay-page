@@ -65,6 +65,9 @@ body.wall #settings :is(header span,textarea,input:not([type=checkbox]),button:n
 body.wall #settings :is(header span,summary,.lbl){padding:9px 11px;margin:4px 0}
 body.wall #settings header span{margin:0}
 body.wall #settings ::placeholder{color:inherit;opacity:.75}
+/* Header emoji buttons: no grey box */
+header button{background:none}
+body.wall #settings header button{background:none!important;border:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 </style>
 
 <section id="home">
@@ -75,7 +78,7 @@ body.wall #settings ::placeholder{color:inherit;opacity:.75}
 </section>
 
 <section id="chat" hidden>
-<header><button id="back">←</button><span id="peer"></span></header>
+<header><button id="back">←</button><span id="peer"></span><button id="voice2" type="button" aria-label="Voice channel">📞</button></header>
 <div class="scroll" id="msgs"></div>
 <div id="replyBar" hidden><div id="replyBody"><b id="replyWho"></b><span id="replyText"></span></div><button id="replyX" type="button" aria-label="Cancel reply">✕</button></div>
 <footer id="composer"><textarea id="text" rows="1" placeholder="Message" style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button><button id="send">Send</button></footer>
@@ -122,7 +125,8 @@ body.wall #settings ::placeholder{color:inherit;opacity:.75}
 <button id="ig">Ignore</button><button id="bl" class="danger">Block</button><button id="cx">Cancel</button></div></div>
 
 <script type="module">
-import { RelayClient, createCA, issueCertificate } from './relay-client.js';
+import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=2';
+import { createVoice } from './voice.js?v=1';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=3';
 import { onLongPress, createActionSheet } from './msg-actions.js?v=1';
@@ -464,7 +468,8 @@ function show(id) {
 holdMenu($('peer'), null, null);
 const make = () => {
   try { localStorage.relay = JSON.stringify(Object.fromEntries(fields.map((f) => [f, $(f).value.trim()]))); } catch {}
-  return device ??= new RelayClient({
+  if (device) return device;
+  device = new RelayClient({
     url: RELAY_URL, id: $('name').value.trim(), caPublicKey: JSON.parse($('pub').value),
     onMessage: (m) => {
       if (chats[m.from]?.mode) return;
@@ -487,8 +492,21 @@ const make = () => {
     onPresence: (id, online) => { drawList(); if (online) { tell(id); shareKey(id); shareStatus(id); } },
     onUnsend: (m) => unsent(m.from, m.mid),
   });
+  voice.attach(device);
+  return device;
 };
 const on = (id, fn) => $(id).onclick = async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); } };
+const voice = createVoice({
+  name: (id) => nick(id),
+  blocked: (id) => !!chats[id]?.mode,
+  log,
+  avatar: (node, id) => {
+    node.textContent = urls[id] ? '' : [...nick(id)][0].toUpperCase();
+    node.style.background = urls[id] ? `center/cover url("${urls[id]}")` : `hsl(${hue(id)} 65% 50%)`;
+    node.parentNode.style.backgroundColor = `hsl(${hue(id)} 25% 55%)`;
+  },
+});
+on('voice2', () => voice.join());
 const caKey = async () => {
   const f = $('file').files[0] || $('file2').files[0];
   if (!f) throw new Error('Choose ca.json first');

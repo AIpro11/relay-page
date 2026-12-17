@@ -202,6 +202,7 @@ export class RelayClient {
     ws.onclose = (e) => {
       this.online.clear();
       for (const done of this.waiting.values()) done(false);
+      this.onCall?.({ t: 'offline' });
       if (!this.stopped && e.code !== 4000 && e.code !== 4001) setTimeout(() => this.connect(), 3000);
     };
   }
@@ -217,6 +218,9 @@ export class RelayClient {
     } else if (m.t === 'welcome') {
       this.online = new Set(m.online);
       this.flushAll();
+      this.onCall?.(m);
+    } else if (m.t.startsWith('call-')) {
+      this.onCall?.(m); // voice channel, handled by voice.js
     } else if (m.t === 'presence') {
       this.online[m.online ? 'add' : 'delete'](m.id);
       this.onPresence(m.id, m.online);
