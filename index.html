@@ -172,7 +172,7 @@ body.wall #settings #adminBox :is(button:not(.eye),.filebtn,.tok){background:#ff
 body.wall #settings .seg button:not(.sel){background:#ffffff12}
 
 /* Colours follow the uploaded background (set from JS as --wa, --wb, --wd1, --wd2, --wk1, --wk2) */
-body.wall #composer #gifBtn{background:linear-gradient(#12112699,#12112699) padding-box,linear-gradient(135deg,var(--wa,#fff),var(--wb,#fff)) border-box!important;border:2.5px solid transparent!important;color:#fff;box-shadow:0 0 10px color-mix(in srgb,var(--wa,#fff) 40%,transparent)!important}
+body.wall #composer #gifBtn{background:transparent!important;border:2.5px solid #fff!important;color:#fff;box-shadow:none!important}
 body.wall #dlgOk,body.wall #settings .seg button.sel{background:linear-gradient(135deg,var(--wd1,#46218f),var(--wd2,#5028dc)) padding-box,linear-gradient(135deg,var(--wa,#8b5cf6),var(--wb,#3b82f6)) border-box;border:2px solid transparent}
 body.wall #dlgCancel{border-color:color-mix(in srgb,var(--wa,#fff) 45%,transparent)}
 body.wall #sheet button:not(.danger){border-color:color-mix(in srgb,var(--wa,#fff) 45%,transparent)}
@@ -192,6 +192,12 @@ body.tint #gifSheet .card :is(button.sel,button.on,button.active,button[aria-pre
 .mo-swipe-ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .mo-swipe-ic.armed{background:linear-gradient(135deg,var(--wd1,#46218f),var(--wd2,#5028dc));border-color:var(--wa,#8b5cf6);box-shadow:0 0 16px color-mix(in srgb,var(--wa,#8b5cf6) 70%,transparent)}
 #replyBar:not([hidden]){animation:moBar .22s ease-out}
+/* Reply preview follows the wallpaper: dark glass card, light text */
+body.wall #replyBar{background:#12112699!important;color:#fff!important;border:1px solid #ffffff26!important;border-left:4px solid var(--wa,#8b5cf6)!important;border-radius:18px!important;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+body.wall #replyBar :is(#replyBody,#replyWho,#replyText){color:#fff!important;background:none!important}
+body.wall #replyBar #replyWho{color:var(--wa,#c98bff)!important}
+body.wall #replyBar #replyText{opacity:.85}
+body.wall #replyBar #replyX{background:none!important;border:0!important;color:#fff!important}
 @keyframes moBar{from{opacity:0;transform:translateY(12px)}}
 #moSheet{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center}
 #moSheet[hidden]{display:none}
