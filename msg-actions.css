@@ -1,0 +1,22 @@
+/* Message bubbles: long-press must not start text selection or the image menu */
+#msgs div{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#msgs img{-webkit-user-drag:none}
+#msgs div.unsent{font-style:italic;opacity:.65}
+
+/* Quoted message inside a reply */
+.quote{display:block;margin:0 0 6px;padding:4px 8px;border-left:3px solid currentColor;border-radius:6px;background:#0002;font-size:13px;line-height:1.3}
+.quote b{display:block;font-size:12px;opacity:.85}
+.quote>span{display:block;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.85}
+.gifmsg .quote{margin:2px 2px 6px}
+
+/* "Replying to" bar above the message bar */
+#replyBar{display:flex;align-items:center;gap:8px;margin:0 10px;padding:6px 6px 6px 12px;border-left:3px solid var(--me);border-radius:8px;background:var(--soft);font-size:13px}
+#replyBody{flex:1;min-width:0}
+#replyBody b,#replyBody span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#replyBody span{opacity:.75}
+#replyX{flex:none;width:32px;height:32px;margin:0;padding:0;border-radius:50%;background:none}
+
+/* Action menu */
+#msgSheet{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:12}
+#msgSheet .card{width:100%;max-width:560px;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+#msgSheet .danger{color:#f23f43}

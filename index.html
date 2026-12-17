@@ -2,6 +2,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Private chat</title>
 <link rel="stylesheet" href="./gif.css?v=3">
+<link rel="stylesheet" href="./msg-actions.css?v=1">
 <style>
 :root{color-scheme:light dark;--bg:#fbfbfc;--soft:#ecedf0;--fg:#4e5058;--me:#5865f2}
 @media(prefers-color-scheme:dark){:root{--bg:#141519;--soft:#24262c;--fg:#dbdee1}}
@@ -65,6 +66,7 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <section id="chat" hidden>
 <header><button id="back">←</button><span id="peer"></span></header>
 <div class="scroll" id="msgs"></div>
+<div id="replyBar" hidden><div id="replyBody"><b id="replyWho"></b><span id="replyText"></span></div><button id="replyX" type="button" aria-label="Cancel reply">✕</button></div>
 <footer id="composer"><textarea id="text" rows="1" placeholder="Message" style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button><button id="send">Send</button></footer>
 <div id="ro" hidden></div>
 </section>
@@ -107,9 +109,11 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <button id="ig">Ignore</button><button id="bl" class="danger">Block</button><button id="cx">Cancel</button></div></div>
 
 <script type="module">
-import { RelayClient, createCA, issueCertificate } from './relay-worker.js';
+import { RelayClient, createCA, issueCertificate } from './relay-client.js';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=3';
+import { onLongPress, createActionSheet } from './msg-actions.js?v=1';
+const REPLY = '\u0001reply:';
 const preview = (t) => parseGifMessage(t) ? '🖼️ GIF' : t;
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
@@ -120,7 +124,7 @@ const fields = ['pub', 'name'];
 let saved = read('relay');
 try { if (location.hash) saved = { ...saved, ...JSON.parse(atob(location.hash.slice(1))) }; } catch {}
 fields.forEach((f) => $(f).value = saved[f] || '');
-let device, busy, open = null, chats = {};
+let device, busy, open = null, chats = {}, replyTo = null;
 
 const page = (id) => ['home', 'chat', 'settings'].forEach((p) => $(p).hidden = p !== id);
 const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
@@ -313,7 +317,7 @@ function drawList() {
     const m = last(id), mid = el('div', 'mid');
     mid.append(el('div', '')); mid.firstChild.append(el('b', '', nick(id)));
     if (people.nick[id]) mid.append(el('div', 'sub', id));
-    mid.append(el('div', '', mode ? (mode === 'blocked' ? '🚫 Blocked' : '🔇 Ignored') : m ? (m.out ? 'You: ' : '') + preview(m.text) : 'Tap to say hi'));
+    mid.append(el('div', '', mode ? (mode === 'blocked' ? '🚫 Blocked' : '🔇 Ignored') : m ? (m.out ? 'You: ' : '') + (m.unsent ? 'This message was unsent' : preview(m.text)) : 'Tap to say hi'));
     row.append(av, mid, el('small', '', m ? ago(m.t) : ''));
     holdMenu(row, id, () => show(id));
     return row;
@@ -324,6 +328,8 @@ function drawComposer() {
   const mode = chats[open]?.mode;
   $('composer').hidden = !!mode; $('ro').hidden = !mode;
   if (mode) $('ro').textContent = (mode === 'blocked' ? '🚫 You blocked ' : '🔇 You ignored ') + label(open) + ' · read only';
+  if (mode) replyTo = null;
+  drawReply();
   syncGif();
 }
 // Long press (or right click) on a chat: Ignore or Block
@@ -362,12 +368,26 @@ async function setMode(id, mode) {
   if (!mode) tell(id);
   log(mode ? `${mode === 'blocked' ? 'Blocked' : 'Ignored'} ${id}` : `${id} is back to normal`);
 }
+function quote(m) {
+  if (!m.reply) return [];
+  const q = el('span', 'quote');
+  q.append(el('b', '', m.reply.mine ? 'You' : nick(open)), el('span', '', m.reply.q));
+  return [q];
+}
 function bubble(m) {
   const tick = m.mid ? (m.done ? '  ✓✓' : '  ✓') : '';
-  const gif = parseGifMessage(m.text); // validated again on every render
-  if (!gif) return el('div', m.out ? 'out' : '', m.text + tick);
-  const box = el('div', (m.out ? 'out ' : '') + 'gifmsg');
-  box.append(renderGif(gif, () => { $('msgs').scrollTop = $('msgs').scrollHeight; }), el('small', '', tick.trim()));
+  const out = m.out ? 'out' : '';
+  let box;
+  const gif = !m.unsent && parseGifMessage(m.text); // validated again on every render
+  if (m.unsent) box = el('div', out + ' unsent', 'This message was unsent');
+  else if (gif) {
+    box = el('div', out + ' gifmsg');
+    box.append(...quote(m), renderGif(gif, () => { $('msgs').scrollTop = $('msgs').scrollHeight; }), el('small', '', tick.trim()));
+  } else {
+    box = el('div', out);
+    box.append(...quote(m), document.createTextNode(m.text + tick));
+  }
+  onLongPress(box, () => openMenu(m));
   return box;
 }
 function drawChat() {
@@ -416,15 +436,15 @@ function save() {
   saving = next.catch((e) => log('Error saving chats: ' + e.message));
   return next;
 }
-function add(id, text, out, mid) {
+function add(id, text, out, mid, extra = {}) {
   const c = chats[id] ??= { msgs: [] };
-  c.msgs = [...c.msgs, { text, out, mid, t: Date.now() }].slice(-200);
+  c.msgs = [...c.msgs, { text, out, mid, t: Date.now(), ...extra }].slice(-200);
   if (!out && open !== id) c.unread = true;
   drawList(); if (open === id) drawChat();
   return save();
 }
 function show(id) {
-  open = id; if (chats[id]) chats[id].unread = false;
+  open = id; replyTo = null; if (chats[id]) chats[id].unread = false;
   save(); drawPeer(); page('chat'); drawChat();
 }
 
@@ -441,13 +461,18 @@ const make = () => {
         drawList();
         return save();
       }
-      if (!m.text.startsWith(NAME)) return add(m.from, m.text, false);
+      if (m.text.startsWith(REPLY)) {
+        const r = parseReply(m.text);
+        return r && add(m.from, r.text, false, undefined, { id: m.mid, reply: r.reply });
+      }
+      if (!m.text.startsWith(NAME)) return add(m.from, m.text, false, undefined, { id: m.mid });
       const name = m.text.slice(NAME.length).replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 32);
       if (name) people.nick[m.from] = name; else delete people.nick[m.from];
       drawList(); if (open === m.from) { drawPeer(); drawComposer(); }
       return save();
     },
     onPresence: (id, online) => { drawList(); if (online) { tell(id); shareKey(id); shareStatus(id); } },
+    onUnsend: (m) => unsent(m.from, m.mid),
   });
 };
 const on = (id, fn) => $(id).onclick = async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); } };
@@ -584,10 +609,11 @@ $('stitle').onclick = async () => {
 on('done', () => page('home'));
 on('back', () => { open = null; page('home'); drawList(); });
 on('new', async () => { const id = (await ask('Friend’s device name', true))?.trim(); if (/^[\w-]{1,32}$/.test(id || '')) show(id); });
-async function deliver(text) {
-  const to = open, mid = await device.send(to, text);
+async function deliver(text, reply) {
+  const wire = reply ? REPLY + JSON.stringify({ q: reply.q, o: reply.mine ? 1 : 0, x: text }) : text;
+  const to = open, mid = await device.send(to, wire);
   friendData(); people.friends[to] = 1; shareKey(to); shareStatus(to); save();
-  add(to, text, true, mid);
+  add(to, text, true, mid, { id: mid, ...(reply ? { reply } : {}) });
   setTimeout(() => { // still not delivered: ask the Worker to notify the friend
     if (!chats[to]?.msgs.find((x) => x.mid === mid)?.done) device.emit({ t: 'poke', to });
   }, 6000);
@@ -596,7 +622,9 @@ on('send', async () => {
   const text = $('text').value.trim();
   if (!vault) { log('Error: join first in Settings'); return page('home'); }
   if (!text || chats[open]?.mode) return;
-  await deliver(text);
+  const reply = replyTo;
+  await deliver(text, reply);
+  if (replyTo === reply) clearReply();
   $('text').value = ''; syncGif();
 });
 // The GIF button only exists while something is being typed; the typed text becomes the first search
@@ -611,11 +639,84 @@ const gifPicker = createGifPicker({
   onPick: async (g) => {
     if (!vault) return log('Error: join first in Settings');
     if (!open || chats[open]?.mode) return;
-    await deliver(makeGifMessage(g)); // the whole payload is encrypted by device.send
+    const reply = replyTo;
+    await deliver(makeGifMessage(g), reply); // the whole payload is encrypted by device.send
+    if (replyTo === reply) clearReply();
     $('text').value = ''; syncGif();
   },
 });
 on('gifBtn', () => gifPicker.open($('text').value.trim()));
+
+// ── Long-press menu: Reply, Copy, Delete for me, Unsend for everyone ──
+const UNSEND_WINDOW = 6 * 3600000; // the Worker forgets message ids after 6 hours
+const actionSheet = createActionSheet();
+const snippet = (m) => (parseGifMessage(m.text) ? '🖼️ GIF' : m.text).replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim().slice(0, 100);
+const parseReply = (t) => {
+  try {
+    const r = JSON.parse(t.slice(REPLY.length));
+    if (typeof r.x !== 'string' || typeof r.q !== 'string') return null;
+    return { text: r.x, reply: { q: r.q.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim().slice(0, 100), mine: !r.o } };
+  } catch { return null; }
+};
+const safe = (fn) => async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); ask(e.message); } };
+function openMenu(m) {
+  if (chats[open]?.mode) return;
+  const to = open, actions = [];
+  if (!m.unsent) {
+    actions.push({ label: 'Reply', run: () => setReply(m) });
+    actions.push({ label: 'Copy', run: safe(() => copyText(m)) });
+  }
+  actions.push({ label: 'Delete for me', run: safe(() => removeLocal(to, m)) });
+  if (m.out && m.mid && !m.unsent && Date.now() - m.t < UNSEND_WINDOW)
+    actions.push({ label: 'Unsend for everyone', danger: true, run: safe(() => unsend(to, m)) });
+  actionSheet.open(actions);
+}
+function setReply(m) { replyTo = { q: snippet(m), mine: !!m.out }; drawReply(); $('text').focus(); }
+function clearReply() { replyTo = null; drawReply(); }
+function drawReply() {
+  $('replyBar').hidden = !replyTo;
+  if (!replyTo) return;
+  $('replyWho').textContent = replyTo.mine ? 'You' : nick(open);
+  $('replyText').textContent = replyTo.q;
+}
+$('replyX').onclick = clearReply;
+async function copyText(m) {
+  const g = parseGifMessage(m.text), text = g ? g.url : m.text;
+  try { await navigator.clipboard.writeText(text); }
+  catch { // older browsers
+    const t = Object.assign(document.createElement('textarea'), { value: text });
+    document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
+  }
+}
+async function removeLocal(to, m) { // only on this device
+  if (!chats[to]) return;
+  chats[to].msgs = chats[to].msgs.filter((x) => x !== m);
+  drawList(); if (open === to) drawChat();
+  await save();
+}
+async function unsend(to, m) {
+  if (!(await ask('Unsend this message for everyone? It becomes “This message was unsent” on both devices. This can’t be undone.'))) return;
+  if (device?.ws?.readyState !== 1) throw new Error('Connect first to unsend');
+  try { await device.unsend(to, m.mid); }
+  catch (e) {
+    if (e.message === 'expired') throw new Error('Too late: messages can only be unsent within 6 hours');
+    if (e.message === 'timeout') throw new Error('The server did not answer, try again');
+    if (e.message !== 'unknown') throw e; // 'unknown' = never relayed, so your friend never received it
+  }
+  for (const k of await device.store.keys(`out:${to}:`)) // still queued: make sure it is never sent
+    if ((await device.store.get(k))?.mid === m.mid) await device.store.del(k);
+  m.unsent = true; m.text = ''; delete m.reply;
+  drawList(); if (open === to) drawChat();
+  await save();
+}
+// A friend unsent one of their messages
+async function unsent(from, mid) {
+  const x = chats[from]?.msgs.find((q) => !q.out && q.id === mid);
+  if (!x || x.unsent) return;
+  x.unsent = true; x.text = ''; delete x.reply;
+  drawList(); if (open === from) drawChat();
+  await save();
+}
 $('text').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('send').click(); } };
 for (const id of ['file', 'file2']) $(id).addEventListener('change', () => {
   $(id).previousElementSibling.textContent = '✅ ' + ($(id).files[0]?.name || 'No file');
