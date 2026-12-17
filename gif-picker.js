@@ -12,39 +12,48 @@ export function renderGif(g, onLoad) {
   return img;
 }
 
-// Bottom sheet with search + trending. onPick receives { url, w, h }.
+// Bottom sheet with search + trending, two-column layout where every GIF keeps its own shape.
+// search(query, page) → { items: [{ url, preview, w, h }], hasNext }. onPick receives the chosen item.
 export function createGifPicker({ search, onPick, onError = console.error }) {
   const input = make('input', { type: 'search', placeholder: 'Search GIFs', autocomplete: 'off', enterKeyHint: 'search' });
+  const cols = [make('div', { className: 'gifcol' }), make('div', { className: 'gifcol' })];
   const grid = make('div', { className: 'gifgrid' });
   const status = make('span', { className: 'gifstatus' });
   const more = make('button', { textContent: 'More', hidden: true });
   const foot = make('div', { className: 'giffoot' });
   const card = make('div', { className: 'card' });
   const sheet = make('div', { id: 'gifSheet', hidden: true });
+  grid.append(...cols);
   foot.append(status, more, make('small', { textContent: 'Powered by KLIPY' }));
   card.append(input, grid, foot);
   sheet.append(card);
   document.body.append(sheet);
 
-  let query = '', page = 1, token = 0, timer;
+  let query = '', page = 1, token = 0, timer, count = 0, heights = [0, 0];
 
+  // each new GIF goes into the shorter column, so the two columns stay even
   function cell(g) {
+    const ratio = g.w && g.h ? g.h / g.w : 1;
     const b = make('button', { className: 'gifcell', type: 'button' });
-    b.append(make('img', { src: g.preview, alt: 'GIF', loading: 'lazy', referrerPolicy: 'no-referrer' }));
+    b.style.aspectRatio = g.w && g.h ? `${g.w} / ${g.h}` : '1 / 1';
+    b.append(make('img', { src: g.preview, alt: 'GIF', loading: 'lazy', decoding: 'async', referrerPolicy: 'no-referrer' }));
     b.onclick = () => { close(); Promise.resolve(onPick(g)).catch(onError); };
-    return b;
+    const i = heights[0] <= heights[1] ? 0 : 1;
+    heights[i] += ratio;
+    cols[i].append(b);
   }
 
   async function load(reset) {
     const mine = ++token; // a newer search makes older answers be ignored
-    if (reset) { page = 1; grid.replaceChildren(); grid.scrollTop = 0; }
+    if (reset) { page = 1; count = 0; heights = [0, 0]; cols.forEach((c) => c.replaceChildren()); grid.scrollTop = 0; }
     status.textContent = 'Loading…'; more.hidden = true;
     try {
       const r = await search(query, page);
       if (mine !== token) return;
-      grid.append(...r.items.map(cell));
+      r.items.forEach(cell);
+      count += r.items.length;
       more.hidden = !r.hasNext;
-      status.textContent = grid.children.length ? '' : 'No GIFs found';
+      status.textContent = count ? '' : 'No GIFs found';
     } catch (e) {
       if (mine !== token) return;
       status.textContent = e.message;
