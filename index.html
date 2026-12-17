@@ -60,7 +60,7 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <section id="chat" hidden>
 <header><button id="back">←</button><span id="peer"></span></header>
 <div class="scroll" id="msgs"></div>
-<footer id="composer"><input id="text" placeholder="Message"><button id="send">Send</button></footer>
+<footer id="composer"><input id="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Message"><button id="send">Send</button></footer>
 <div id="ro" hidden></div>
 </section>
 
@@ -68,8 +68,8 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <header><button id="done">←</button><span id="stitle">Settings</span></header>
 <div class="scroll">
 <textarea id="pub" placeholder="CA public key"></textarea>
-<input id="name" placeholder="your device name">
-<input id="dname" maxlength="32" placeholder="Display name (friends see this)">
+<input id="name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="your device name">
+<input id="dname" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="32" placeholder="Display name (friends see this)">
 <button id="join">Join / Connect</button>
 <label class="sw"><span>Notifications</span><input id="notify" type="checkbox"></label>
 <div>Delete messages older than</div>
