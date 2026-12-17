@@ -28,6 +28,7 @@
  *         npx wrangler secret put ADMIN_IDS   // e.g. arjit,arjit-laptop  (comma separated)
  *         Only these devices see the admin section, and only there is ca.json asked for.
  *         The CA private key never goes on the server.
+ * GIFs:   npx wrangler secret put KLIPY_KEY   // KLIPY API key; devices ask the Worker, never KLIPY directly
  * Admin:  npx wrangler secret put ADMIN_TOKEN // 32+ random chars: openssl rand -base64 32
  *         then on an enrolled device: await device.adminLogin(token)
  */
@@ -99,6 +100,17 @@ export async function fingerprint(req) {
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(text)));
   return [...h.slice(0, 6)].map((v) => v.toString(16).padStart(2, '0')).join('');
 }
+
+// GIF search runs here so the KLIPY key stays a secret and KLIPY never sees a device's IP
+const GIF_HOSTS = ['klipy.com'];
+const gifUrl = (v) => {
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' && !u.username && !u.password && !u.port &&
+      GIF_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith('.' + h)) ? u.href : null;
+  } catch { return null; }
+};
+const GIFS_PER_MINUTE = 30;
 
 const MAX_PENDING = 50;
 const PENDING_TTL = 24 * 3600000;
@@ -192,6 +204,7 @@ export class Room {
     if (ready && exp <= Date.now()) return ws.close(4001, 'certificate expired');
     if (!ready) return;
     if (m.t === 'profPut' || m.t === 'profGet') return this.profile(ws, m);
+    if (m.t === 'gifs') return this.gifs(ws, m);
     if (typeof m.t === 'string' && m.t.startsWith('admin')) return this.admin(ws, m);
     if (m.t === 'vapid') return this.send(ws, { t: 'vapid', key: (await this.vapid()).k });
     if (m.t === 'sub') return this.subscribe(id, m.endpoint);
@@ -214,6 +227,40 @@ export class Room {
       const peer = this.find(m.to);
       if (peer) this.send(peer, { t: 'ack', from: id, mid: m.mid });
     }
+  }
+
+  // Only enrolled devices get here (certificate checked above). Empty query = trending.
+  async gifs(ws, m) {
+    const reply = (ok, data) => this.send(ws, { t: 'adminResult', rid: m.rid, ok, data });
+    const { id } = ws.deserializeAttachment();
+    const now = Date.now();
+    const hits = ((this.gifHits ??= new Map()).get(id) || []).filter((t) => now - t < 60000);
+    if (hits.length >= GIFS_PER_MINUTE) return reply(false, 'Too many GIF searches, wait a minute');
+    hits.push(now); this.gifHits.set(id, hits);
+    if (!this.env.KLIPY_KEY) return reply(false, 'GIFs are not set up on the server');
+
+    const q = typeof m.q === 'string' ? m.q.trim().slice(0, 80) : '';
+    const page = Math.min(Math.max(parseInt(m.page, 10) || 1, 1), 20);
+    const anon = b64(await crypto.subtle.digest('SHA-256', enc.encode('klipy|' + id))).slice(0, 32);
+    const params = new URLSearchParams({ page, per_page: 24, customer_id: anon });
+    if (q) params.set('q', q);
+    try {
+      const res = await fetch(
+        `https://api.klipy.com/api/v1/${encodeURIComponent(this.env.KLIPY_KEY)}/gifs/${q ? 'search' : 'trending'}?${params}`,
+        { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) return reply(false, 'KLIPY error ' + res.status);
+      const json = await res.json();
+      if (json.result === false) return reply(false, 'KLIPY refused the request');
+      const dim = (n) => (Number.isFinite(+n) && +n >= 1 && +n <= 2000 ? Math.round(+n) : 0);
+      const items = [];
+      for (const it of json.data?.data || []) {
+        const f = it.file || {};
+        const pick = (...sizes) => sizes.map((s) => f[s]?.gif).find((g) => g && gifUrl(g.url));
+        const send = pick('md', 'sm', 'hd'), thumb = pick('sm', 'xs', 'md');
+        if (send && thumb) items.push({ url: gifUrl(send.url), preview: gifUrl(thumb.url), w: dim(send.width), h: dim(send.height) });
+      }
+      reply(true, { items, hasNext: !!json.data?.has_next });
+    } catch { reply(false, 'GIF search failed'); }
   }
 
   // Unauthenticated: can only file a request or collect an approved certificate
@@ -547,10 +594,10 @@ export class RelayClient {
     }
   }
 
-  adminCall(t, extra = {}) {
+  adminCall(t, extra = {}, timeout = this.ackTimeout) {
     return new Promise((res, rej) => {
       const rid = crypto.randomUUID();
-      const timer = setTimeout(() => { this.adminWaits.delete(rid); rej(new Error('timeout')); }, this.ackTimeout);
+      const timer = setTimeout(() => { this.adminWaits.delete(rid); rej(new Error('timeout')); }, timeout);
       this.adminWaits.set(rid, (m) => {
         clearTimeout(timer);
         this.adminWaits.delete(rid);
@@ -560,6 +607,7 @@ export class RelayClient {
     });
   }
 
+  gifs(query = '', page = 1) { return this.adminCall('gifs', { q: query, page }, 12000); }
   adminLogin(token) { return this.adminCall('adminLogin', { token }); }
   listDevices() { return this.adminCall('adminList'); }
   async listRequests() {
