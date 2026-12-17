@@ -60,7 +60,8 @@ header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;st
 #composer{position:relative;align-items:center}
 #composer .field{flex:1;display:flex;align-items:center;background:var(--soft);border-radius:18px;min-width:0}
 #composer .field textarea{background:none;border:0;margin:0}
-#composer #gifBtn{width:auto;margin:0 6px 0 0;padding:4px 8px;flex:none;background:none;border:1px solid #8888;border-radius:8px;font-weight:700;font-size:12px}
+#composer #gifBtn{width:auto;margin:0 12px 0 8px;padding:3px 7px;flex:none;background:none;color:#fff;border:2.5px solid #fff;border-radius:8px;font-weight:900;font-size:14px;line-height:17px;letter-spacing:.2px;box-shadow:none}
+#composer #gifBtn[hidden]{display:none}
 #find{margin:0 10px 8px;width:auto;flex:none}
 /* Custom background: picture stays sharp, dark see-through cards on top (no blur) */
 body.wall{color:#fff}
@@ -73,11 +74,11 @@ body.wall #chats .row{border-radius:18px;margin-bottom:8px;opacity:1}
 body.wall #msgs div:not(.quote){background:#141328b3;color:#fff;border:1px solid #ffffff22;border-radius:22px;padding:10px 16px}
 body.wall #msgs div.out{background:linear-gradient(135deg,#46218fe6,#5028dce6);border-color:#8b5cf680}
 body.wall #msgs div.unsent{background:#1c2250b3;font-style:italic;color:#ffffffb3}
-body.wall #send{background:linear-gradient(135deg,#46218f,#5028dc);color:#fff;border:1px solid #8b5cf6}
+body.wall #send{background:linear-gradient(135deg,#46218f,#5028dc);color:#fff;border:2px solid #8b5cf6;border-radius:18px}
+body.wall #composer .field{border-radius:999px;background:#1a1a2ecc;border:2px solid #ffffff3d}
 body.wall #composer textarea{color:#fff}
-/* GIF button: its own outlined badge, set apart from the text, lit in the wallpaper's colour */
-body.wall #composer #gifBtn{margin:0 12px 0 10px;padding:3px 6px;background:#ffffff0d;color:#fff;border:2px solid var(--wa,#a855f7);border-radius:6px;font-weight:900;font-size:13px;line-height:16px;box-shadow:0 0 10px color-mix(in srgb,var(--wa,#a855f7) 60%,transparent);animation:gifpop .18s ease-out}
-body.wall #composer .field:has(#gifBtn:not([hidden])){border-color:var(--wa,#a855f7)}
+/* GIF button: white outlined badge, only shown while typing */
+body.wall #composer #gifBtn{margin:0 12px 0 8px;padding:3px 7px;background:none;color:#fff;border:2.5px solid #fff;border-radius:8px;font-weight:900;font-size:14px;line-height:17px;box-shadow:none;animation:gifpop .18s ease-out}
 @keyframes gifpop{from{opacity:0;transform:translateX(8px) scale(.8)}}
 @media(prefers-reduced-motion:reduce){body.wall #composer #gifBtn{animation:none}}
 body.wall #composer ::placeholder{color:#fff9}
@@ -119,6 +120,35 @@ label:has(#wallFile)::before{content:"";flex:none;width:24px;height:24px;backgro
 #adminBtn::before{content:"";flex:none;width:24px;height:24px;background:#c98bff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 18h16M4 15L3 7l5 4 4-7 4 7 5-4-1 8z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 18h16M4 15L3 7l5 4 4-7 4 7 5-4-1 8z'/%3E%3C/svg%3E") center/contain no-repeat}
 #alias::before{content:"";flex:none;width:24px;height:24px;background:#c98bff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4a4 4 0 100 8 4 4 0 000-8zM5 20c1-7 13-7 14 0'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4a4 4 0 100 8 4 4 0 000-8zM5 20c1-7 13-7 14 0'/%3E%3C/svg%3E") center/contain no-repeat}
 .cardT::before{content:"";flex:none;width:24px;height:24px;background:#c98bff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'/%3E%3C/svg%3E") center/contain no-repeat}
+/* Admin panel */
+#adminBox{display:flex;flex-direction:column;gap:10px;margin:14px 0 6px;padding:16px;border:1.5px solid transparent;border-radius:26px;background:linear-gradient(#0d0a22f2,#0b0a1cf2) padding-box,linear-gradient(135deg,#c026d3,#6d45e8 50%,#3b82f6) border-box;box-shadow:0 0 22px #8b5cf655,inset 0 0 30px #5028dc22;color:#fff}
+#adminBox[hidden]{display:none}
+#adminBox .aphead{display:flex;align-items:center;gap:14px;margin:2px 2px 4px}
+#adminBox .aphead b{font-size:21px;font-weight:700;flex:1}
+#adminBox .aphead .pill{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#5028dc66;border:1px solid #8b5cf666;color:#d8c6ff;font-size:15px}
+#adminBox :is(.aphead i,.pill i)::before{content:"";display:block;flex:none;width:24px;height:24px;background:#c98bff;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+#adminBox .pill i::before{width:20px;height:20px;background:#d8c6ff}
+#adminBox :is(button:not(.eye),.filebtn,.tok){display:flex;align-items:center;gap:16px;width:100%;margin:0;padding:15px 16px;text-align:left;font-size:17px;color:#fff;background:#ffffff0d;border:1px solid #ffffff2e;border-radius:20px;box-shadow:inset 0 1px 0 #ffffff12}
+#adminBox .filebtn span{flex:1}
+#adminBox .filebtn::after{content:"›";font-size:26px;line-height:1;margin-left:auto}
+#adminBox .tok input{flex:1;min-width:0;margin:0;padding:0;background:none;border:0;outline:0;color:#fff;font-size:17px}
+#adminBox .tok input::placeholder{color:#fff}
+#adminBox .tok .eye{flex:none;width:auto;margin:0;padding:0;background:none;border:0;color:#fff;box-shadow:none}
+#adminBox .tok .eye::before{content:"";display:block;width:28px;height:28px;background:#fff;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+#adminBox .tok .eye::after{content:none}
+#adminBox .badge{margin-left:auto;min-width:26px;height:26px;padding:0 8px;display:grid;place-items:center;border-radius:999px;background:#5028dc;color:#fff;font-size:14px;font-weight:700}
+#adminBox .badge+*,#adminBox button:has(.badge)::after{margin-left:0}
+#adminBox #list,#adminBox #devlist{display:contents}
+#adminBox .aphead i.crown{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4%2018h16M4%2015L3%207l5%204%204-7%204%207%205-4-1%208z'/%3E%3C/svg%3E")}
+#adminBox .pill i{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6%2011h12v9H6zM8%2011V8a4%204%200%20018%200v3'/%3E%3C/svg%3E")}
+#adminBox .filebtn{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7%203h7l5%205v13H7zM14%203v5h5M10%2013h6M10%2017h6'/%3E%3C/svg%3E")}
+#adminBox .tok{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8%2011a4%204%200%20100%208%204%204%200%20000-8zM11%2012l8-8M16%207l3%203'/%3E%3C/svg%3E")}
+#adminBox .tok .eye{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2%2012s4-7%2010-7%2010%207%2010%207-4%207-10%207S2%2012%202%2012zM12%209a3%203%200%20100%206%203%203%200%20000-6z'/%3E%3C/svg%3E")}
+#adminBox #login{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10%204H5v16h5M14%208l4%204-4%204M18%2012H9'/%3E%3C/svg%3E")}
+#adminBox #reqs{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9%2011a3%203%200%20100-6%203%203%200%20000%206zM3%2020c0-4%203-6%206-6s6%202%206%206M16%205a3%203%200%20010%206M18%2014c2%201%203%203%203%206'/%3E%3C/svg%3E")}
+#adminBox #devs{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7%202h10v20H7zM11%2018h2'/%3E%3C/svg%3E")}
+#adminBox #invite{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10%2014l4-4M9%207l2-2a4%204%200%20016%206l-2%202M15%2017l-2%202a4%204%200%2001-6-6l2-2'/%3E%3C/svg%3E")}
+#adminBox :is(.filebtn,.tok,#login,#reqs,#devs,#invite)::before{content:"";display:block;flex:none;width:26px;height:26px;background:#c98bff;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
 /* Header as search bar */
 #home header.searching #find{flex:1;width:auto;margin:0;background:none;border:0;outline:0;padding:0 4px}
 #find{min-width:0}
@@ -132,7 +162,8 @@ label:has(#wallFile)::before{content:"";flex:none;width:24px;height:24px;backgro
 body.wall #settings .scroll>:is(button,.filebtn,.sw,.card),body.wall #settings header span,body.wall #log:not(:empty){background:#121126b3;color:#fff;border:1px solid #ffffff26}
 body.wall #settings header span{padding:10px 14px;border-radius:16px}
 body.wall #settings header button{background:none;border:0;color:#fff}
-body.wall #settings :is(textarea,input,.seg button:not(.sel),#adminBox button,#setup button,summary){color:#fff}
+body.wall #settings :is(textarea,input,.seg button:not(.sel),#setup button,summary){color:#fff}
+body.wall #settings #adminBox :is(button:not(.eye),.filebtn,.tok){background:#ffffff0d;border:1px solid #ffffff2e}
 body.wall #settings .seg button:not(.sel){background:#ffffff12}
 </style>
 
@@ -147,7 +178,7 @@ body.wall #settings .seg button:not(.sel){background:#ffffff12}
 <header><button id="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><span id="peer"></span><button id="voice2" type="button" aria-label="Voice channel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A15 15 0 014 5a1 1 0 011-1z"/></svg></button><button id="more" type="button" aria-label="Block or ignore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button></header>
 <div class="scroll" id="msgs"></div>
 <div id="replyBar" hidden><div id="replyBody"><b id="replyWho"></b><span id="replyText"></span></div><button id="replyX" type="button" aria-label="Cancel reply">✕</button></div>
-<footer id="composer"><div class="field"><textarea id="text" rows="1" placeholder="Message" style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button></div><button id="send">Send</button></footer>
+<footer id="composer"><div class="field"><textarea id="text" rows="1" placeholder="Message..." style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button></div><button id="send">Send</button></footer>
 <div id="ro" hidden></div>
 </section>
 
@@ -175,10 +206,11 @@ body.wall #settings .seg button:not(.sel){background:#ffffff12}
 <div class="lbl">Role</div>
 <button id="adminBtn" hidden>Admin</button>
 <div id="adminBox" hidden>
-<label class="filebtn"><span>📄 Choose ca.json (to approve people)</span><input id="file2" type="file"></label>
-<input id="token" type="password" placeholder="ADMIN_TOKEN">
+<div class="aphead"><i class="crown"></i><b>Admin Panel</b><span class="pill"><i></i>Admin only</span></div>
+<label class="filebtn"><span>Choose ca.json (to approve people)</span><input id="file2" type="file"></label>
+<div class="tok"><input id="token" type="password" placeholder="ADMIN_TOKEN" autocomplete="off"><button id="eye" class="eye" type="button" aria-label="Show or hide token"></button></div>
 <button id="login">Admin login</button>
-<button id="reqs">Show requests</button>
+<button id="reqs"><span>Show requests</span><span class="badge" id="reqCount">0</span></button>
 <div id="list"></div>
 <button id="devs">Remove a device</button>
 <div id="devlist"></div>
@@ -1011,6 +1043,7 @@ on('first', async () => {
   await d.install(await issueCertificate(await caKey(), await d.enrollRequest()));
   log('Done. Now tap Join / Connect.');
 });
+$('eye').onclick = () => { const t = $('token'); t.type = t.type === 'password' ? 'text' : 'password'; };
 on('login', async () => { await device.adminLogin($('token').value); log('Admin logged in'); });
 on('reqs', async () => {
   const list = await device.listRequests();
@@ -1018,11 +1051,12 @@ on('reqs', async () => {
     const b = el('button', '', `${r.req.id} · ${r.code}`);
     b.onclick = async () => {
       if (!(await ask(`Approve ${r.req.id} with code ${r.code}?`))) return;
-      try { await device.approve(r, await caKey()); b.remove(); log('Approved ' + r.req.id); }
+      try { await device.approve(r, await caKey()); b.remove(); $('reqCount').textContent = Math.max(0, +$('reqCount').textContent - 1); log('Approved ' + r.req.id); }
       catch (e) { log('Error: ' + e.message); }
     };
     return b;
   }));
+  $('reqCount').textContent = list.length;
   if (!list.length) log('No requests');
 });
 on('devs', async () => {
