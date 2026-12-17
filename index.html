@@ -1,18 +1,506 @@
 <!doctype html>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Typing test</title>
-<style>:root{color-scheme:light dark}body{font:18px system-ui;padding:12px}input{font:inherit;width:100%;box-sizing:border-box;padding:12px}pre{font-size:13px;white-space:pre-wrap}</style>
-<input id="t" type="text" placeholder="Type, then press Backspace">
-<pre id="log"></pre>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Private chat</title>
+<style>
+:root{color-scheme:light dark;--bg:#fbfbfc;--soft:#ecedf0;--fg:#4e5058;--me:#5865f2}
+@media(prefers-color-scheme:dark){:root{--bg:#141519;--soft:#24262c;--fg:#dbdee1}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0 auto;max-width:560px;height:100dvh;background:var(--bg);color:var(--fg);font:16px system-ui}
+section{height:100%;display:flex;flex-direction:column}
+header{display:flex;gap:10px;align-items:center;padding:12px;font-weight:700}
+header span{flex:1}
+input,textarea,select,button{font:inherit;color:inherit;background:var(--soft);border:0;border-radius:12px;padding:11px;width:100%;margin:4px 0}
+header button,#send,#new{width:auto;margin:0}
+.scroll{flex:1;overflow-y:auto;padding:0 10px}
+.row{display:flex;gap:12px;align-items:center;text-align:left;background:none;padding:10px}
+.row.unread{background:linear-gradient(90deg,var(--soft),#f9731655)}
+.av{position:relative;flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:20px}
+.av.on::after{content:"";position:absolute;right:0;bottom:0;width:13px;height:13px;border-radius:50%;background:#23a55a;border:2px solid var(--bg)}
+.mid{flex:1;min-width:0}
+.mid div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mid b{font-weight:600}
+small{opacity:.7}
+.sub{font-size:13px;font-weight:400;opacity:.65;line-height:1.3}
+#msgs,#log{white-space:pre-wrap;overflow-wrap:anywhere}
+#msgs div{max-width:80%;width:fit-content;padding:8px 12px;border-radius:16px;margin:4px 0;background:var(--soft)}
+#msgs div.out{margin-left:auto;background:var(--me);color:#fff}
+footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+#banner,#log{font-size:13px;opacity:.75;padding:4px 12px}
+.row,#peer{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.row.muted{opacity:.55}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--soft);border-radius:12px;padding:11px;margin:4px 0}
+.sw input{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:26px;margin:0;padding:0;border-radius:13px;background:#8886;position:relative;transition:background .2s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+.sw input:checked{background:var(--me)}
+.sw input:checked::after{left:23px}
+.sw input:disabled{opacity:.6}
+#ro{margin:8px 10px calc(8px + env(safe-area-inset-bottom));padding:10px 14px;border-radius:12px;background:var(--soft);text-align:center;font-size:14px;opacity:.8}
+#sheet{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:10}
+#sheet .card{width:100%;max-width:560px;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+#sheet .card b{display:block;padding:4px 4px 8px}
+#sheet .danger{color:#f23f43}
+#pub{resize:none}#pub:not(:placeholder-shown){display:none}
+#dlg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:20px;z-index:20}
+#dlg .card{width:100%;max-width:360px;background:var(--bg);border-radius:18px;padding:18px}
+#dlg p{margin:0 0 12px}
+.btns{display:flex;gap:8px}
+#dlgOk{background:var(--me);color:#fff}
+.seg{display:flex;gap:6px}
+.seg button.sel{background:var(--me);color:#fff}
+.filebtn{display:block;background:var(--soft);border-radius:12px;padding:11px;margin:4px 0;text-align:center}
+.filebtn input{display:none}
+</style>
+
+<section id="home">
+<header><span>Messages <small id="status">offline</small></span><button id="new">＋</button><button id="gear">⚙️</button></header>
+<div id="banner"></div>
+<div class="scroll" id="chats"></div>
+</section>
+
+<section id="chat" hidden>
+<header><button id="back">←</button><span id="peer"></span></header>
+<div class="scroll" id="msgs"></div>
+<footer id="composer"><textarea id="text" rows="1" placeholder="Message" style="resize:none"></textarea><button id="send">Send</button></footer>
+<div id="ro" hidden></div>
+</section>
+
+<section id="settings" hidden>
+<header><button id="done">←</button><span id="stitle">Settings</span></header>
+<div class="scroll">
+<textarea id="pub" placeholder="CA public key"></textarea>
+<input id="name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="your device name">
+<input id="dname" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="32" placeholder="Display name (friends see this)">
+<button id="join">Join / Connect</button>
+<label class="sw"><span>Notifications</span><input id="notify" type="checkbox"></label>
+<div>Delete messages older than</div>
+<div class="seg" id="keep"><button data-d="30">30 days</button><button data-d="14">14 days</button><button data-d="7">7 days</button></div>
+<details id="setup" hidden><summary>First-time setup</summary>
+<button id="ca">Create CA (only once, ever)</button>
+<label class="filebtn"><span>📄 Choose ca.json</span><input id="file" type="file"></label>
+<button id="first">Set up this as first admin device (with ca.json)</button>
+</details>
+<button id="adminBtn" hidden>Admin</button>
+<div id="adminBox" hidden>
+<label class="filebtn"><span>📄 Choose ca.json (to approve people)</span><input id="file2" type="file"></label>
+<input id="token" type="password" placeholder="ADMIN_TOKEN">
+<button id="login">Admin login</button>
+<button id="reqs">Show requests</button>
+<div id="list"></div>
+<button id="devs">Remove a device</button>
+<div id="devlist"></div>
+<button id="invite">Make invite link</button>
+</div>
+<div id="log"></div>
+</div>
+</section>
+
+<div id="dlg" hidden><div class="card"><p id="dlgText"></p><input id="dlgInput" autocomplete="off" hidden>
+<div class="btns"><button id="dlgCancel">Cancel</button><button id="dlgOk">OK</button></div></div></div>
+
+<div id="sheet" hidden><div class="card"><b id="sheetTitle"></b>
+<button id="ig">Ignore</button><button id="bl" class="danger">Block</button><button id="cx">Cancel</button></div></div>
+
+<script type="module">
+import { RelayClient, createCA, issueCertificate } from './relay-worker.js';
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+const log = (s) => { $('log').prepend(el('div', '', s)); $('banner').textContent = s; };
+const RELAY_URL = 'wss://private-relay.arjitnandi6.workers.dev';
+const fields = ['pub', 'name'];
+let saved = read('relay');
+try { if (location.hash) saved = { ...saved, ...JSON.parse(atob(location.hash.slice(1))) }; } catch {}
+fields.forEach((f) => $(f).value = saved[f] || '');
+let device, busy, open = null, chats = {};
+
+const page = (id) => ['home', 'chat', 'settings'].forEach((p) => $(p).hidden = p !== id);
+const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.floor(m / 60) + 'h' : Math.floor(m / 1440) + 'd'; };
+
+// Display names travel as hidden end-to-end encrypted messages; the device name stays the real ID
+const NAME = '\u0001name:';
+let people = { mine: '', nick: {}, told: {} };
+const nick = (id) => people.nick[id] || id;
+const label = (id) => people.nick[id] ? `${people.nick[id]} (@${id})` : id;
+async function tell(id) {
+  if (!vault || !device.online.has(id) || id === device.id || chats[id]?.mode) return;
+  if ((people.told[id] ?? '') === people.mine) return;
+  const before = people.told[id];
+  people.told[id] = people.mine;
+  try { await device.send(id, NAME + people.mine); await save(); }
+  catch { people.told[id] = before; }
+}
+const tellAll = () => device?.online.forEach(tell);
+
+// Resolves to true/false, or with input: the typed text/null
+function ask(text, input = false) {
+  return new Promise((done) => {
+    const field = $('dlgInput');
+    $('dlgText').textContent = text; field.hidden = !input; field.value = '';
+    $('dlg').hidden = false;
+    if (input) field.focus();
+    const close = (ok) => { $('dlg').hidden = true; done(input ? (ok ? field.value : null) : ok); };
+    $('dlgOk').onclick = () => close(true);
+    $('dlgCancel').onclick = () => close(false);
+    field.onkeydown = (e) => e.key === 'Enter' && close(true);
+  });
+}
+function drawPeer() {
+  $('peer').replaceChildren(el('div', '', nick(open)), ...(people.nick[open] ? [el('div', 'sub', open)] : []));
+}
+
+function drawList() {
+  const ids = new Set([...Object.keys(chats), ...(device?.online || [])]);
+  ids.delete(device?.id);
+  const last = (id) => chats[id]?.msgs.at(-1);
+  $('chats').replaceChildren(...[...ids].sort((a, b) => (last(b)?.t || 0) - (last(a)?.t || 0)).map((id) => {
+    const mode = chats[id]?.mode;
+    const row = el('button', 'row' + (chats[id]?.unread ? ' unread' : '') + (mode ? ' muted' : ''));
+    const av = el('div', 'av' + (device?.online.has(id) ? ' on' : ''), [...nick(id)][0].toUpperCase());
+    av.style.background = `hsl(${hue(id)} 65% 50%)`;
+    const m = last(id), mid = el('div', 'mid');
+    mid.append(el('div', '')); mid.firstChild.append(el('b', '', nick(id)));
+    if (people.nick[id]) mid.append(el('div', 'sub', id));
+    mid.append(el('div', '', mode ? (mode === 'blocked' ? '🚫 Blocked' : '🔇 Ignored') : m ? (m.out ? 'You: ' : '') + m.text : 'Tap to say hi'));
+    row.append(av, mid, el('small', '', m ? ago(m.t) : ''));
+    holdMenu(row, id, () => show(id));
+    return row;
+  }));
+  if (!ids.size) $('chats').append(el('p', '', 'No chats yet. Tap ＋ or wait for a friend to come online.'));
+}
+function drawComposer() {
+  const mode = chats[open]?.mode;
+  $('composer').hidden = !!mode; $('ro').hidden = !mode;
+  if (mode) $('ro').textContent = (mode === 'blocked' ? '🚫 You blocked ' : '🔇 You ignored ') + label(open) + ' · read only';
+}
+// Long press (or right click) on a chat: Ignore or Block
+function holdMenu(node, id, tap) {
+  let timer, fired = false;
+  const cancel = () => clearTimeout(timer);
+  node.onpointerdown = () => { fired = false; timer = setTimeout(() => { fired = true; menu(id ?? open); }, 550); };
+  node.onpointerup = node.onpointerleave = node.onpointercancel = cancel;
+  node.oncontextmenu = (e) => { e.preventDefault(); cancel(); fired = true; menu(id ?? open); };
+  node.onclick = () => fired ? (fired = false) : tap?.();
+}
+function menu(id) {
+  if (!id) return;
+  const mode = chats[id]?.mode;
+  $('sheetTitle').textContent = label(id);
+  $('ig').textContent = mode === 'ignored' ? 'Stop ignoring' : 'Ignore';
+  $('bl').textContent = mode === 'blocked' ? 'Unblock' : 'Block';
+  $('ig').onclick = () => setMode(id, mode === 'ignored' ? null : 'ignored');
+  $('bl').onclick = () => setMode(id, mode === 'blocked' ? null : 'blocked');
+  $('sheet').hidden = false;
+}
+$('cx').onclick = () => $('sheet').hidden = true;
+$('sheet').onclick = (e) => e.target === $('sheet') && ($('sheet').hidden = true);
+// Ignore and block both: their messages are dropped, nothing is queued to them, the message bar becomes read only
+async function setMode(id, mode) {
+  $('sheet').hidden = true;
+  if (!vault) return log('Error: join first in Settings');
+  const c = chats[id] ??= { msgs: [] };
+  if (mode) c.mode = mode; else delete c.mode;
+  delete people.told[id]; // send our name again after unblocking
+  if (mode) for (const k of await device.store.keys(`out:${id}:`)) await device.store.del(k);
+  drawList(); if (open === id) drawChat();
+  await save();
+  if (!mode) tell(id);
+  log(mode ? `${mode === 'blocked' ? 'Blocked' : 'Ignored'} ${id}` : `${id} is back to normal`);
+}
+function drawChat() {
+  drawComposer();
+  $('msgs').replaceChildren(...(chats[open]?.msgs || []).map((m) => el('div', m.out ? 'out' : '', m.text + (m.mid ? (m.done ? '  ✓✓' : '  ✓') : ''))));
+  $('msgs').scrollTop = $('msgs').scrollHeight;
+}
+// History is AES-GCM encrypted with a non-extractable key that never leaves this browser
+let vault, saving = Promise.resolve();
+async function openHistory(d) {
+  if (vault) return;
+  await d.loadKeys();
+  let key = await d.store.get('histkey');
+  if (!key) {
+    key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    await d.store.set('histkey', key);
+  }
+  const box = await d.store.get('history');
+  if (box) chats = JSON.parse(new TextDecoder().decode(
+    await crypto.subtle.decrypt({ name: 'AES-GCM', iv: box.iv }, key, box.ct)));
+  const names = await d.store.get('people');
+  if (names) people = JSON.parse(new TextDecoder().decode(
+    await crypto.subtle.decrypt({ name: 'AES-GCM', iv: names.iv }, key, names.ct)));
+  $('dname').value = people.mine;
+  vault = { key, store: d.store };
+  prune();
+  const old = 'chats:' + d.id; // move earlier unencrypted chats, then delete them
+  if (localStorage.getItem(old)) {
+    chats = { ...read(old), ...chats };
+    await save();
+    localStorage.removeItem(old);
+  }
+  drawList();
+}
+function save() {
+  if (!vault) return saving;
+  const parts = [['history', chats], ['people', people]]
+    .map(([k, v]) => [k, new TextEncoder().encode(JSON.stringify(v))]);
+  const next = saving.then(async () => {
+    for (const [k, data] of parts) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, vault.key, data);
+      await vault.store.set(k, { iv, ct });
+    }
+  });
+  saving = next.catch((e) => log('Error saving chats: ' + e.message));
+  return next;
+}
+function add(id, text, out, mid) {
+  const c = chats[id] ??= { msgs: [] };
+  c.msgs = [...c.msgs, { text, out, mid, t: Date.now() }].slice(-200);
+  if (!out && open !== id) c.unread = true;
+  drawList(); if (open === id) drawChat();
+  return save();
+}
+function show(id) {
+  open = id; if (chats[id]) chats[id].unread = false;
+  save(); drawPeer(); page('chat'); drawChat();
+}
+
+holdMenu($('peer'), null, null);
+const make = () => {
+  try { localStorage.relay = JSON.stringify(Object.fromEntries(fields.map((f) => [f, $(f).value.trim()]))); } catch {}
+  return device ??= new RelayClient({
+    url: RELAY_URL, id: $('name').value.trim(), caPublicKey: JSON.parse($('pub').value),
+    onMessage: (m) => {
+      if (chats[m.from]?.mode) return;
+      if (!m.text.startsWith(NAME)) return add(m.from, m.text, false);
+      const name = m.text.slice(NAME.length).replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 32);
+      if (name) people.nick[m.from] = name; else delete people.nick[m.from];
+      drawList(); if (open === m.from) { drawPeer(); drawComposer(); }
+      return save();
+    },
+    onPresence: (id, online) => { drawList(); if (online) tell(id); },
+  });
+};
+const on = (id, fn) => $(id).onclick = async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); } };
+const caKey = async () => {
+  const f = $('file').files[0] || $('file2').files[0];
+  if (!f) throw new Error('Choose ca.json first');
+  return JSON.parse(await f.text()).privateKey;
+};
+async function join() {
+  if (busy) return; busy = true;
+  try {
+    const d = make();
+    await openHistory(d);
+    log('Connecting…');
+    waiting = $('log').firstChild;
+    if (!d.patched) {
+    d.patched = true;
+    const handle = d.handle.bind(d);
+    d.handle = (m) => { // an ack means the friend's phone has saved the message
+      handle(m);
+      if (m.t === 'welcome') { isAdmin = !!m.admin; drawAdmin(); }
+      if (m.t === 'vapid') return gotKey?.(m.key);
+      if (m.t !== 'ack') return;
+      const sent = chats[m.from]?.msgs.find((x) => x.mid === m.mid);
+      if (!sent || sent.done) return;
+      sent.done = true; save(); if (open === m.from) drawChat();
+    };
+    const connect = d.connect.bind(d);
+    d.connect = () => { // watch every connection, including automatic reconnects
+      connect();
+      d.ws.addEventListener('message', (e) => {
+        if (e.data === 'pong' || JSON.parse(e.data).t !== 'welcome') return;
+        waiting.remove();
+        $('status').textContent = '· ' + d.id; $('banner').textContent = '';
+        setTimeout(() => { drawList(); tellAll(); });
+      });
+      d.ws.addEventListener('close', (e) => {
+        $('status').textContent = '· offline'; isAdmin = false; drawAdmin();
+        log(`Disconnected: ${e.code} ${e.reason}`);
+        if (e.code === 4001 || e.code === 4003) { d.stop(); busy = false; page('settings'); }
+      });
+    };
+    }
+    if (await d.store.get('cert')) await d.start();
+    else {
+      await d.requestAccess((code) => log(`Tell the admin your name and code: ${code}`));
+    }
+  } catch (e) { busy = false; throw e; }
+}
+
+let gotKey, waiting, isAdmin = false;
+// only a device the server lists as admin ever gets the Admin button
+function drawAdmin() { $('adminBtn').hidden = !isAdmin; if (!isAdmin) $('adminBox').hidden = true; }
+// Today's and yesterday's messages are never deleted
+function prune() {
+  if (!vault) return;
+  const yesterday = new Date(); yesterday.setHours(0, 0, 0, 0); yesterday.setDate(yesterday.getDate() - 1);
+  const cutoff = Math.min(Date.now() - Number($('keep').value) * 86400000, yesterday.getTime());
+  let changed = false;
+  for (const [id, c] of Object.entries(chats)) {
+    const kept = c.msgs.filter((m) => m.t >= cutoff);
+    if (kept.length === c.msgs.length) continue;
+    changed = true;
+    if (kept.length) c.msgs = kept; else if (c.mode) c.msgs = []; else delete chats[id];
+  }
+  if (changed) { save(); drawList(); if (open) drawChat(); }
+}
+let days = '30';
+try { days = localStorage.getItem('keepDays') || days; } catch {}
+function drawKeep() {
+  $('keep').value = days; // prune() reads this
+  for (const x of $('keep').children) x.classList.toggle('sel', x.dataset.d === days);
+}
+for (const x of $('keep').children) x.onclick = async () => {
+  const next = x.dataset.d;
+  if (Number(next) < Number(days) && !(await ask(`Delete messages older than ${next} days now? This can’t be undone.`))) return;
+  days = next;
+  try { localStorage.setItem('keepDays', days); } catch {}
+  drawKeep(); prune();
+};
+drawKeep();
+setInterval(prune, 3600000);
+document.addEventListener('visibilitychange', () => document.hidden || prune());
+
+on('join', join);
+$('dname').onchange = async () => {
+  if (!vault) { $('dname').value = ''; return log('Error: join first, then set your display name'); }
+  people.mine = $('dname').value.trim().slice(0, 32);
+  await save(); tellAll();
+  log('Display name saved');
+};
+const b64url = (k) => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+async function notifyOn() {
+  if (device?.ws?.readyState !== 1) throw new Error('Connect first');
+  if (!('PushManager' in window)) throw new Error('This browser has no push support');
+  if (await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked');
+  await navigator.serviceWorker.register('./sw.js');
+  const reg = await navigator.serviceWorker.ready;
+  const key = await new Promise((res, rej) => {
+    gotKey = res;
+    setTimeout(() => rej(new Error('No answer: is the new Worker deployed?')), 5000);
+    device.emit({ t: 'vapid' });
+  });
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64url(key) });
+  device.emit({ t: 'sub', endpoint: sub.endpoint });
+  log('Notifications are on');
+}
+async function notifyOff() {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  await (await reg?.pushManager.getSubscription())?.unsubscribe();
+  device?.emit({ t: 'unsub' });
+  log('Notifications are off');
+}
+$('notify').onchange = async () => {
+  const box = $('notify'), want = box.checked;
+  box.disabled = true;
+  try { await (want ? notifyOn() : notifyOff()); }
+  catch (e) { box.checked = !want; log('Error: ' + e.message); }
+  box.disabled = false;
+};
+(async () => { // show the real state when the page opens
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    $('notify').checked = !!(await reg?.pushManager.getSubscription()) && Notification.permission === 'granted';
+  } catch {}
+})();
+on('gear', () => page('settings'));
+on('adminBtn', () => { $('adminBox').hidden = !$('adminBox').hidden; });
+let taps = 0; // tap the Settings title 5 times on a not-yet-enrolled device to show first-time setup
+$('stitle').onclick = async () => {
+  if (++taps < 5) return; taps = 0;
+  if (!(await device?.store?.get('cert'))) $('setup').hidden = false;
+};
+on('done', () => page('home'));
+on('back', () => { open = null; page('home'); drawList(); });
+on('new', async () => { const id = (await ask('Friend’s device name', true))?.trim(); if (/^[\w-]{1,32}$/.test(id || '')) show(id); });
+on('send', async () => {
+  const text = $('text').value.trim();
+  if (!vault) { log('Error: join first in Settings'); return page('home'); }
+  if (!text || chats[open]?.mode) return;
+  const to = open, mid = await device.send(to, text);
+  $('text').value = ''; add(to, text, true, mid);
+  setTimeout(() => { // still not delivered: ask the Worker to notify the friend
+    if (!chats[to]?.msgs.find((x) => x.mid === mid)?.done) device.emit({ t: 'poke', to });
+  }, 6000);
+});
+$('text').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('send').click(); } };
+for (const id of ['file', 'file2']) $(id).addEventListener('change', () => {
+  $(id).previousElementSibling.textContent = '✅ ' + ($(id).files[0]?.name || 'No file');
+});
+$('file').onchange = async () => {
+  try {
+    $('pub').value = JSON.stringify(JSON.parse(await $('file').files[0].text()).publicKey);
+    log('CA public key filled from ca.json');
+  } catch { log('Error: this ca.json is empty or broken'); }
+};
+on('ca', async () => {
+  if (!(await ask('Make a NEW CA? Your current ca.json and devices stop working.'))) return;
+  const ca = await createCA();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(ca)])); a.download = 'ca.json'; a.click();
+  $('pub').value = JSON.stringify(ca.publicKey);
+  log('Saved ca.json. Put the CA public key box text into the CA_PUB secret.');
+});
+on('first', async () => {
+  const d = make();
+  await d.install(await issueCertificate(await caKey(), await d.enrollRequest()));
+  log('Done. Now tap Join / Connect.');
+});
+on('login', async () => { await device.adminLogin($('token').value); log('Admin logged in'); });
+on('reqs', async () => {
+  const list = await device.listRequests();
+  $('list').replaceChildren(...list.map((r) => {
+    const b = el('button', '', `${r.req.id} · ${r.code}`);
+    b.onclick = async () => {
+      if (!(await ask(`Approve ${r.req.id} with code ${r.code}?`))) return;
+      try { await device.approve(r, await caKey()); b.remove(); log('Approved ' + r.req.id); }
+      catch (e) { log('Error: ' + e.message); }
+    };
+    return b;
+  }));
+  if (!list.length) log('No requests');
+});
+on('devs', async () => {
+  if (!device) throw new Error('Join and Admin login first');
+  const list = (await device.listDevices()).filter((x) => x.id !== device.id);
+  $('devlist').replaceChildren(...list.map((x) => {
+    const b = el('button', '', `Remove ${x.id}${x.online ? ' (online)' : ''}`);
+    b.onclick = async () => {
+      if (!(await ask(`Remove ${x.id} from your network?`))) return;
+      try { await device.revoke(x.id); device.online.delete(x.id); b.remove(); drawList(); log('Removed ' + x.id); }
+      catch (e) { log('Error: ' + e.message); }
+    };
+    return b;
+  }));
+  if (!list.length) log('No other devices');
+});
+on('invite', () => log(location.origin + location.pathname + '#' + btoa(JSON.stringify({ pub: $('pub').value.trim() }))));
+
+drawList();
+// reconnect by itself if this device is already set up
+if (fields.every((f) => $(f).value)) {
+  try {
+    const d = make();
+    await openHistory(d);
+    if (await d.store.get('cert')) await join(); else page('settings');
+  } catch (e) { log('Error: ' + e.message); page('settings'); }
+} else page('settings');
+</script>
+
 <script>
-const t = document.getElementById('t'), log = document.getElementById('log');
-const lines = [];
-for (const type of ['beforeinput', 'input', 'focus', 'blur'])
-  t.addEventListener(type, (e) => show(type + ' ' + (e.inputType || '')));
-document.addEventListener('selectionchange', () => show('cursor moved'));
-function show(what) {
-  lines.unshift(`${what} | "${t.value}" | cursor ${t.selectionStart}-${t.selectionEnd}`);
-  log.textContent = lines.slice(0, 15).join('\n');
+// Cursor log: only runs when the address has ?debug
+if (location.search.includes('debug')) {
+  const box = document.body.appendChild(document.createElement('pre'));
+  box.style.cssText = 'position:fixed;top:0;left:0;right:0;margin:0;padding:6px;font-size:11px;white-space:pre-wrap;background:#000c;color:#0f0;z-index:99;pointer-events:none';
+  const t = document.getElementById('text'), lines = [];
+  const show = (what) => {
+    lines.unshift(`${what} | "${t.value}" | cursor ${t.selectionStart}-${t.selectionEnd}`);
+    box.textContent = lines.slice(0, 12).join('\n');
+  };
+  for (const type of ['beforeinput', 'input', 'focus', 'blur'])
+    t.addEventListener(type, (e) => show(type + ' ' + (e.inputType || '')));
+  document.addEventListener('selectionchange', () => show('cursor moved'));
 }
 </script>
