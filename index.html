@@ -5,7 +5,7 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="favicon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="./gif.css?v=3">
+<link rel="stylesheet" href="./gif.css?v=4">
 <link rel="stylesheet" href="./msg-actions.css?v=1">
 <style>
 :root{color-scheme:light dark;--bg:#fbfbfc;--soft:#ecedf0;--fg:#4e5058;--me:#5865f2}
@@ -75,7 +75,11 @@ body.wall #msgs div.out{background:linear-gradient(135deg,#46218fe6,#5028dce6);b
 body.wall #msgs div.unsent{background:#1c2250b3;font-style:italic;color:#ffffffb3}
 body.wall #send{background:linear-gradient(135deg,#46218f,#5028dc);color:#fff;border:1px solid #8b5cf6}
 body.wall #composer textarea{color:#fff}
-body.wall #composer #gifBtn{background:#ffffff14;color:#fff;border-color:#ffffff4d}
+/* GIF button: its own outlined badge, set apart from the text, lit in the wallpaper's colour */
+body.wall #composer #gifBtn{margin:0 12px 0 10px;padding:3px 6px;background:#ffffff0d;color:#fff;border:2px solid var(--wa,#a855f7);border-radius:6px;font-weight:900;font-size:13px;line-height:16px;box-shadow:0 0 10px color-mix(in srgb,var(--wa,#a855f7) 60%,transparent);animation:gifpop .18s ease-out}
+body.wall #composer .field:has(#gifBtn:not([hidden])){border-color:var(--wa,#a855f7)}
+@keyframes gifpop{from{opacity:0;transform:translateX(8px) scale(.8)}}
+@media(prefers-reduced-motion:reduce){body.wall #composer #gifBtn{animation:none}}
 body.wall #composer ::placeholder{color:#fff9}
 /* Solid popups and the call screen keep the normal text colour */
 body.wall :is(#sheet,#call){color:var(--fg);text-shadow:none}
@@ -196,7 +200,7 @@ body.wall #settings .seg button:not(.sel){background:#ffffff12}
 import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=2';
 import { createVoice } from './voice.js?v=4';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
-import { createGifPicker, renderGif } from './gif-picker.js?v=3';
+import { createGifPicker, renderGif } from './gif-picker.js?v=4';
 import { onLongPress, createActionSheet } from './msg-actions.js?v=1';
 const REPLY = '\u0001reply:';
 const preview = (t) => parseGifMessage(t) ? '🖼️ GIF' : t;
@@ -863,6 +867,34 @@ function drawWall(data) {
   if (data) document.body.style.setProperty('--wall', `url("${data}")`);
   else document.body.style.removeProperty('--wall');
   $('wallClear').hidden = !data;
+  wallColors(data);
+}
+// Two accent colours taken from the background: the strongest hue, then the next one clearly different from it
+async function wallColors(data) {
+  const style = document.body.style;
+  style.removeProperty('--wa'); style.removeProperty('--wb');
+  if (!data) return;
+  try {
+    const img = Object.assign(new Image(), { src: data });
+    await img.decode();
+    if (style.getPropertyValue('--wall') !== `url("${data}")`) return; // background changed meanwhile
+    const g = Object.assign(document.createElement('canvas'), { width: 32, height: 32 }).getContext('2d');
+    g.drawImage(img, 0, 0, 32, 32);
+    const d = g.getImageData(0, 0, 32, 32).data, bins = Array(12).fill(0);
+    for (let i = 0; i < d.length; i += 4) {
+      const [r, gr, b] = [d[i], d[i + 1], d[i + 2]];
+      const max = Math.max(r, gr, b), c = max - Math.min(r, gr, b);
+      if (c < 25) continue; // greys and near-blacks carry no colour
+      const h = max === r ? (gr - b) / c : max === gr ? (b - r) / c + 2 : (r - gr) / c + 4;
+      bins[Math.floor(((h + 6) % 6) * 2) % 12] += c;
+    }
+    const order = bins.map((w, i) => [w, i]).sort((x, y) => y[0] - x[0]);
+    const [w, a] = order[0];
+    const second = order.find(([v, i]) => v > w * 0.15 && Math.min((i - a + 12) % 12, (a - i + 12) % 12) >= 2);
+    const sat = w > 2000 ? 85 : 8; // a black-and-white picture gets a neutral accent
+    style.setProperty('--wa', `hsl(${a * 30 + 15} ${sat}% 65%)`);
+    style.setProperty('--wb', `hsl(${second ? second[1] * 30 + 15 : a * 30 + 55} ${sat}% 62%)`);
+  } catch {} // the purple and blue fallbacks in the CSS stay
 }
 try { drawWall(localStorage.getItem('wallpaper')); } catch {}
 $('wallFile').onchange = async () => {

@@ -19,13 +19,17 @@ export function createGifPicker({ search, onPick, onError = console.error }) {
   const grid = make('div', { className: 'gifgrid' });
   const scroller = make('div', { className: 'gifscroll' });
   const status = make('span', { className: 'gifstatus' });
-  const more = make('button', { textContent: 'More', hidden: true });
+  const more = make('button', { textContent: 'More GIFs', hidden: true });
   const foot = make('div', { className: 'giffoot' });
   const card = make('div', { className: 'card' });
   const sheet = make('div', { id: 'gifSheet', hidden: true });
   scroller.append(grid);
   foot.append(status, more, make('small', { textContent: 'Powered by KLIPY' }));
-  card.append(input, scroller, foot);
+  // Grip and title bar: only shown with a custom background (see gif.css)
+  const head = make('div', { className: 'gifhead' });
+  const shut = make('button', { type: 'button', className: 'gifx', textContent: '✕', ariaLabel: 'Close GIFs' });
+  head.append(make('span', { className: 'gificon', textContent: '✦' }), make('b', { textContent: 'GIFs' }), shut);
+  card.append(make('i', { className: 'gifgrip' }), head, input, scroller, foot);
   sheet.append(card);
   document.body.append(sheet);
 
@@ -70,6 +74,7 @@ export function createGifPicker({ search, onPick, onError = console.error }) {
     timer = setTimeout(() => { query = input.value.trim(); load(true); }, 350);
   };
   more.onclick = () => { page++; load(false); };
+  shut.onclick = close;
   sheet.onclick = (e) => e.target === sheet && close();
   document.addEventListener('keydown', (e) => e.key === 'Escape' && !sheet.hidden && close());
 
