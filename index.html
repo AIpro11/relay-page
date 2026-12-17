@@ -41,13 +41,9 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 .sw input:checked::after{left:23px}
 .sw input:disabled{opacity:.6}
 #ro{margin:8px 10px calc(8px + env(safe-area-inset-bottom));padding:10px 14px;border-radius:12px;background:var(--soft);text-align:center;font-size:14px;opacity:.8}
-#sheet{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:10}
-#sheet .card{width:100%;max-width:560px;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
 #stories{display:flex;flex:none;gap:8px;overflow-x:auto;padding:0 10px 8px}
 #stories button{display:flex;flex:none;gap:10px;align-items:center;width:auto;max-width:240px;margin:0;text-align:left}
 #stories .mid div{font-size:13px;opacity:.7}
-#sheet .card b{display:block;padding:4px 4px 8px}
-#sheet .danger{color:#f23f43}
 #pub{resize:none}#pub:not(:placeholder-shown){display:none}
 #dlg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:20px;z-index:20}
 #dlg .card{width:100%;max-width:360px;background:var(--bg);border-radius:18px;padding:18px}
@@ -64,7 +60,7 @@ header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;st
 #composer{position:relative;align-items:center}
 #composer .field{flex:1;display:flex;align-items:center;background:var(--soft);border-radius:18px;min-width:0}
 #composer .field textarea{background:none;border:0;margin:0}
-#composer #gifBtn{width:auto;margin:0;flex:none;background:none;border:0;font-weight:700;font-size:14px}
+#composer #gifBtn{width:auto;margin:0 6px 0 0;padding:4px 8px;flex:none;background:none;border:1px solid #8888;border-radius:8px;font-weight:700;font-size:12px}
 #find{margin:0 10px 8px;width:auto;flex:none}
 /* Custom background: picture stays sharp, dark see-through cards on top (no blur) */
 body.wall{color:#fff}
@@ -78,7 +74,8 @@ body.wall #msgs div:not(.quote){background:#141328b3;color:#fff;border:1px solid
 body.wall #msgs div.out{background:linear-gradient(135deg,#46218fe6,#5028dce6);border-color:#8b5cf680}
 body.wall #msgs div.unsent{background:#1c2250b3;font-style:italic;color:#ffffffb3}
 body.wall #send{background:linear-gradient(135deg,#46218f,#5028dc);color:#fff;border:1px solid #8b5cf6}
-body.wall #composer :is(textarea,#gifBtn){color:#fff}
+body.wall #composer textarea{color:#fff}
+body.wall #composer #gifBtn{background:#ffffff14;color:#fff;border-color:#ffffff4d}
 body.wall #composer ::placeholder{color:#fff9}
 /* Clear glass for Settings */
 body.wall #settings :is(header span,textarea,input:not([type=checkbox]),button:not(.sel),.filebtn,.sw,summary,.lbl,#log:not(:empty)){background:#ffffff1a;color:#fff;border:1px solid #fff3;border-radius:12px;opacity:1}
@@ -94,6 +91,15 @@ body.wall :is(#dlg,#sheet,#call){color:var(--fg);text-shadow:none}
 /* Header emoji buttons: no grey box */
 header button{background:none}
 body.wall #settings header button{background:none!important;border:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* Block / Ignore menu */
+#sheet{position:fixed;inset:0;background:#0006;display:flex;align-items:flex-end;justify-content:center;z-index:10}
+#sheet .card{width:100%;max-width:560px;color:#fff;background:linear-gradient(120deg,#2a0f45,#121230 50%,#131c4d);border:1px solid #8b5cf666;border-radius:28px 28px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom));touch-action:none;user-select:none;-webkit-user-select:none}
+#sheet .grip{display:block;width:44px;height:5px;margin:0 auto 14px;border-radius:3px;background:#fff6}
+#sheetTitle{display:flex;gap:12px;align-items:center;padding:0 8px 12px}
+#sheetTitle .av{border:2px solid #a23cf0}
+#sheet button{display:flex;gap:18px;align-items:center;margin:8px 0 0;padding:16px 20px;color:#fff;background:#ffffff12;border:1px solid #ffffff26;border-radius:18px}
+#sheet button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#sheet .danger{color:#ff5368;background:#ff33661f;border-color:#ff336655}
 </style>
 
 <section id="home">
@@ -108,7 +114,7 @@ body.wall #settings header button{background:none!important;border:0!important;-
 <header><button id="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><span id="peer"></span><button id="voice2" type="button" aria-label="Voice channel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A15 15 0 014 5a1 1 0 011-1z"/></svg></button><button id="more" type="button" aria-label="Block or ignore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button></header>
 <div class="scroll" id="msgs"></div>
 <div id="replyBar" hidden><div id="replyBody"><b id="replyWho"></b><span id="replyText"></span></div><button id="replyX" type="button" aria-label="Cancel reply">✕</button></div>
-<footer id="composer"><div class="field"><textarea id="text" rows="1" placeholder="Message" style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF">GIF</button></div><button id="send">Send</button></footer>
+<footer id="composer"><div class="field"><textarea id="text" rows="1" placeholder="Message" style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button></div><button id="send">Send</button></footer>
 <div id="ro" hidden></div>
 </section>
 
@@ -148,8 +154,10 @@ body.wall #settings header button{background:none!important;border:0!important;-
 <div id="dlg" hidden><div class="card"><p id="dlgText"></p><input id="dlgInput" autocomplete="off" hidden>
 <div class="btns"><button id="dlgCancel">Cancel</button><button id="dlgOk">OK</button></div></div></div>
 
-<div id="sheet" hidden><div class="card"><b id="sheetTitle"></b>
-<button id="ig">Ignore</button><button id="bl" class="danger">Block</button><button id="cx">Cancel</button></div></div>
+<div id="sheet" hidden><div class="card"><i class="grip"></i><div id="sheetTitle"></div>
+<button id="ig"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 6 2 8 2 8H4s2-2 2-8M10 20a2 2 0 004 0M3 3l18 18"/></svg><span></span></button>
+<button id="bl" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM6 6l12 12"/></svg><span></span></button>
+<button id="cx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Cancel</span></button></div></div>
 
 <script type="module">
 import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=2';
@@ -397,21 +405,55 @@ function holdMenu(node, id, tap) {
 function menu(id) {
   if (!id) return;
   const mode = chats[id]?.mode;
-  $('sheetTitle').textContent = label(id);
-  $('ig').textContent = mode === 'ignored' ? 'Stop ignoring' : 'Ignore';
-  $('bl').textContent = mode === 'blocked' ? 'Unblock' : 'Block';
+  const av = el('div', 'av', urls[id] ? '' : [...nick(id)][0].toUpperCase()), who = el('div', '');
+  av.style.background = urls[id] ? `center/cover url("${urls[id]}")` : `hsl(${hue(id)} 65% 50%)`;
+  who.append(el('b', '', nick(id)), document.createTextNode(` (@${id})`));
+  $('sheetTitle').replaceChildren(av, who);
+  $('ig').lastElementChild.textContent = mode === 'ignored' ? 'Stop ignoring' : 'Ignore';
+  $('bl').lastElementChild.textContent = mode === 'blocked' ? 'Unblock' : 'Block';
   $('ig').onclick = () => setMode(id, mode === 'ignored' ? null : 'ignored');
   $('bl').onclick = () => setMode(id, mode === 'blocked' ? null : 'blocked');
+  const card = $('sheet').firstElementChild;
+  card.getAnimations().forEach((a) => a.cancel());
+  card.style.transform = '';
+  closing = false;
   $('sheet').hidden = false;
+  card.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
+}
+// Slide the menu down, then hide it
+let closing = false;
+function closeSheet() {
+  const card = $('sheet').firstElementChild;
+  if (closing || $('sheet').hidden) return;
+  closing = true;
+  const slide = card.animate([{ transform: card.style.transform || 'none' }, { transform: 'translateY(100%)' }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+  slide.onfinish = () => { $('sheet').hidden = true; slide.cancel(); card.style.transform = ''; closing = false; };
+}
+{ // swipe down on the menu to close it
+  const card = $('sheet').firstElementChild;
+  let y = null, dy = 0;
+  card.onpointerdown = (e) => { y = e.clientY; dy = 0; };
+  card.onpointermove = (e) => {
+    if (y === null) return;
+    dy = Math.max(0, e.clientY - y);
+    if (dy < 8) return;
+    card.setPointerCapture(e.pointerId); // so a drag never counts as a button tap
+    card.style.transform = `translateY(${dy}px)`;
+  };
+  card.onpointerup = card.onpointercancel = () => {
+    if (y === null) return;
+    y = null;
+    if (dy > 70) closeSheet(); else card.style.transform = '';
+  };
 }
 $('more').onclick = () => menu(open);
 $('findBtn').onclick = () => { const f = $('find'); f.hidden = !f.hidden; f.value = ''; drawList(); if (!f.hidden) f.focus(); };
 $('find').oninput = () => drawList();
-$('cx').onclick = () => $('sheet').hidden = true;
-$('sheet').onclick = (e) => e.target === $('sheet') && ($('sheet').hidden = true);
+$('cx').onclick = closeSheet;
+$('sheet').onclick = (e) => e.target === $('sheet') && closeSheet();
 // Ignore and block both: their messages are dropped, nothing is queued to them, the message bar becomes read only
 async function setMode(id, mode) {
-  $('sheet').hidden = true;
+  closeSheet();
   if (!vault) return log('Error: join first in Settings');
   const c = chats[id] ??= { msgs: [] };
   if (mode) c.mode = mode; else delete c.mode;
@@ -713,7 +755,7 @@ on('send', async () => {
   $('text').value = ''; syncGif();
 });
 // The GIF button only exists while something is being typed; the typed text becomes the first search
-const syncGif = () => {}; // the GIF button is always shown
+const syncGif = () => { $('gifBtn').hidden = !$('text').value.trim() || !!chats[open]?.mode; };
 $('text').addEventListener('input', syncGif);
 const gifPicker = createGifPicker({
   search: (q, page) => {
@@ -732,7 +774,7 @@ const gifPicker = createGifPicker({
 });
 on('gifBtn', () => {
   $('gifSheet')?.removeAttribute('hidden'); // in case a swipe hid it last time
-  return gifPicker.open($('text').value.trim() || 'hello');
+  return gifPicker.open($('text').value.trim());
 });
 
 // ── Swipe down to close the GIF window ──
