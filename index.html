@@ -58,15 +58,28 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 .seg button.sel{background:var(--me);color:#fff}
 .filebtn{display:block;background:var(--soft);border-radius:12px;padding:11px;margin:4px 0;text-align:center}
 .filebtn input{display:none}
-/* Custom background: shown sharp, only slightly dimmed, with clear glass on top (no blur) */
-body.wall{color:#fff;text-shadow:0 1px 3px #000a}
-body.wall::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#0004,#0004),var(--wall) center/cover no-repeat}
-body.wall :is(#msgs div:not(.quote),#stories button,#chats .row,#composer textarea,#composer button,header,#ro){background:#ffffff1a;color:#fff;border:1px solid #fff3}
-body.wall #msgs div.out{background:#4752c466}
-body.wall :is(#composer,#home header,#chat header){color:#fff}
-body.wall header{border-width:0 0 1px}
-body.wall #composer ::placeholder{color:#fffc}
-body.wall #chats .row{margin-bottom:6px;opacity:1}
+header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+#peer{display:flex;gap:10px;align-items:center;min-width:0}
+#peer .av{width:40px;height:40px;border:2px solid #a23cf0}
+#composer{position:relative;align-items:center}
+#composer .field{flex:1;display:flex;align-items:center;background:var(--soft);border-radius:18px;min-width:0}
+#composer .field textarea{background:none;border:0;margin:0}
+#composer #gifBtn{width:auto;margin:0;flex:none;background:none;border:0;font-weight:700;font-size:14px}
+#find{margin:0 10px 8px;width:auto;flex:none}
+/* Custom background: picture stays sharp, dark see-through cards on top (no blur) */
+body.wall{color:#fff}
+body.wall::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#0003,#0003),var(--wall) center/cover no-repeat}
+body.wall :is(#home header,#chat header){background:#0b0a1cb3;border:1px solid #ffffff26;border-radius:26px}
+body.wall :is(#back,#voice2,#more,#gear,#composer .field,#find,#stories button,#chats .row,#ro){background:#12112699;color:#fff;border:1px solid #ffffff26}
+body.wall #back{background:none;border:0}
+body.wall #gear svg{stroke:#c98bff}
+body.wall #chats .row{border-radius:18px;margin-bottom:8px;opacity:1}
+body.wall #msgs div:not(.quote){background:#141328b3;color:#fff;border:1px solid #ffffff22;border-radius:22px;padding:10px 16px}
+body.wall #msgs div.out{background:linear-gradient(135deg,#46218fe6,#5028dce6);border-color:#8b5cf680}
+body.wall #msgs div.unsent{background:#1c2250b3;font-style:italic;color:#ffffffb3}
+body.wall #send{background:linear-gradient(135deg,#46218f,#5028dc);color:#fff;border:1px solid #8b5cf6}
+body.wall #composer :is(textarea,#gifBtn){color:#fff}
+body.wall #composer ::placeholder{color:#fff9}
 /* Clear glass for Settings */
 body.wall #settings :is(header span,textarea,input:not([type=checkbox]),button:not(.sel),.filebtn,.sw,summary,.lbl,#log:not(:empty)){background:#ffffff1a;color:#fff;border:1px solid #fff3;border-radius:12px;opacity:1}
 body.wall #settings :is(header span,summary,.lbl){padding:9px 11px;margin:4px 0}
@@ -84,17 +97,18 @@ body.wall #settings header button{background:none!important;border:0!important;-
 </style>
 
 <section id="home">
-<header><span>Messages <small id="status">offline</small></span><button id="new">＋</button><button id="gear">⚙️</button></header>
+<header><span>Messages <small id="status">offline</small></span><button id="findBtn" type="button" aria-label="Search chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5"/></svg></button><button id="new" aria-label="New chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 100 7 3.500 3.500 0 000-7zM10 3h4l.5 2.5 2 1.2 2.4-.9 2 3.400-2 1.800v2l2 1.800-2 3.400-2.400-.9-2 1.2L14 21h-4l-.5-2.500-2-1.200-2.400.9-2-3.400 2-1.800v-2l-2-1.800 2-3.400 2.400.9 2-1.200z"/></svg></button></header>
 <div id="banner"></div>
+<input id="find" type="search" placeholder="Search chats" autocomplete="off" hidden>
 <div id="stories"></div>
 <div class="scroll" id="chats"></div>
 </section>
 
 <section id="chat" hidden>
-<header><button id="back">←</button><span id="peer"></span><button id="voice2" type="button" aria-label="Voice channel">📞</button></header>
+<header><button id="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><span id="peer"></span><button id="voice2" type="button" aria-label="Voice channel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A15 15 0 014 5a1 1 0 011-1z"/></svg></button><button id="more" type="button" aria-label="Block or ignore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button></header>
 <div class="scroll" id="msgs"></div>
 <div id="replyBar" hidden><div id="replyBody"><b id="replyWho"></b><span id="replyText"></span></div><button id="replyX" type="button" aria-label="Cancel reply">✕</button></div>
-<footer id="composer"><textarea id="text" rows="1" placeholder="Message" style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button><button id="send">Send</button></footer>
+<footer id="composer"><div class="field"><textarea id="text" rows="1" placeholder="Message" style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF">GIF</button></div><button id="send">Send</button></footer>
 <div id="ro" hidden></div>
 </section>
 
@@ -333,7 +347,10 @@ function drawPeer() {
   const off = !device?.online.has(open); // no calling someone who is offline
   $('voice2').disabled = off;
   $('voice2').style.opacity = off ? 0.35 : 1;
-  $('peer').replaceChildren(el('div', '', nick(open)), ...(people.nick[open] ? [el('div', 'sub', open)] : []));
+  const av = el('div', 'av', urls[open] ? '' : [...nick(open)][0].toUpperCase()), who = el('div', 'mid');
+  av.style.background = urls[open] ? `center/cover url("${urls[open]}")` : `hsl(${hue(open)} 65% 50%)`;
+  who.append(el('div', '', nick(open)), ...(people.nick[open] ? [el('div', 'sub', open)] : []));
+  $('peer').replaceChildren(av, who);
 }
 
 function drawList() {
@@ -341,6 +358,8 @@ function drawList() {
   if (open) drawPeer();
   const ids = new Set([...Object.keys(chats), ...(device?.online || [])]);
   ids.delete(device?.id);
+  const find = $('find').value.trim().toLowerCase();
+  if (find) for (const id of ids) if (!`${nick(id)} ${id}`.toLowerCase().includes(find)) ids.delete(id);
   const last = (id) => chats[id]?.msgs.at(-1);
   $('chats').replaceChildren(...[...ids].sort((a, b) => (last(b)?.t || 0) - (last(a)?.t || 0)).map((id) => {
     const mode = chats[id]?.mode;
@@ -356,7 +375,7 @@ function drawList() {
     holdMenu(row, id, () => show(id));
     return row;
   }));
-  if (!ids.size) $('chats').append(el('p', '', 'No chats yet. Tap ＋ or wait for a friend to come online.'));
+  if (!ids.size) $('chats').append(el('p', '', find ? 'No matching chats.' : 'No chats yet. Tap ＋ or wait for a friend to come online.'));
 }
 function drawComposer() {
   const mode = chats[open]?.mode;
@@ -385,6 +404,9 @@ function menu(id) {
   $('bl').onclick = () => setMode(id, mode === 'blocked' ? null : 'blocked');
   $('sheet').hidden = false;
 }
+$('more').onclick = () => menu(open);
+$('findBtn').onclick = () => { const f = $('find'); f.hidden = !f.hidden; f.value = ''; drawList(); if (!f.hidden) f.focus(); };
+$('find').oninput = () => drawList();
 $('cx').onclick = () => $('sheet').hidden = true;
 $('sheet').onclick = (e) => e.target === $('sheet') && ($('sheet').hidden = true);
 // Ignore and block both: their messages are dropped, nothing is queued to them, the message bar becomes read only
@@ -691,7 +713,7 @@ on('send', async () => {
   $('text').value = ''; syncGif();
 });
 // The GIF button only exists while something is being typed; the typed text becomes the first search
-const syncGif = () => { $('gifBtn').hidden = !$('text').value.trim() || !!chats[open]?.mode; };
+const syncGif = () => {}; // the GIF button is always shown
 $('text').addEventListener('input', syncGif);
 const gifPicker = createGifPicker({
   search: (q, page) => {
@@ -710,7 +732,7 @@ const gifPicker = createGifPicker({
 });
 on('gifBtn', () => {
   $('gifSheet')?.removeAttribute('hidden'); // in case a swipe hid it last time
-  return gifPicker.open($('text').value.trim());
+  return gifPicker.open($('text').value.trim() || 'hello');
 });
 
 // ── Swipe down to close the GIF window ──
