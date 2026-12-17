@@ -2,6 +2,8 @@
 // Each person makes a fresh audio key per call and sends it to the others under the
 // same pairwise ECDH key used for messages, so the server only ever sees ciphertext.
 
+import { createInviteSheet } from './invite-sheet.js?v=1';
+
 const FRAME = 2880; // 60 ms at 48 kHz
 const enc = new TextEncoder();
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
@@ -39,8 +41,8 @@ const CSS = `
 #callPill{position:fixed;left:50%;transform:translateX(-50%);top:calc(60px + env(safe-area-inset-top));z-index:11;width:auto;background:#23a55a;color:#fff;font-size:14px;padding:8px 14px}
 `;
 
-export function createVoice({ name, avatar, blocked, log }) {
-  let device, call = null, room = [], minimised = false;
+export function createVoice({ name, avatar, blocked, log, members = () => [], invite = async () => {} }) {
+  let device, call = null, room = [], minimised = false, ringing = null; // ringing = who is calling you
 
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const html = (s) => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstChild; };
@@ -50,17 +52,27 @@ export function createVoice({ name, avatar, blocked, log }) {
     <div id="callBar">
       <button id="micBtn" type="button" aria-label="Mute microphone">🎙️</button>
       <button id="deafBtn" type="button" aria-label="Turn sound off">🎧</button>
+      <button id="addBtn" type="button" aria-label="Add member">👤＋</button>
       <button id="hang" type="button" aria-label="Leave call">📞</button>
     </div></div>`);
   const pill = html('<button id="callPill" type="button" hidden></button>');
   document.body.append(screen, pill);
   const q = (s) => screen.querySelector(s);
+  // Only people who are online now, not blocked, and not already in the channel
+  const sheet = createInviteSheet({
+    members: () => members().filter((id) => !room.includes(id)),
+    name, avatar, log,
+    invite: async (id) => { device.emit({ t: 'call-invite', to: id }); await invite(id); }, // the server only lets invited people in, and only into this call
+  });
 
   function draw() {
     screen.hidden = !call || minimised;
     const others = room.filter((id) => id !== device?.id);
     pill.hidden = call ? !minimised : !others.length;
-    pill.textContent = call ? '🔊 Back to call' : `🔊 ${others.map(name).join(', ')} in voice · Join`;
+    if (!others.includes(ringing)) ringing = null;
+    pill.textContent = call ? '🔊 Back to call'
+      : ringing ? `📞 ${name(ringing)} is calling · Join`
+      : `🔊 ${others.map(name).join(', ')} in voice · Join`;
     if (!call) return;
     q('#micBtn').classList.toggle('off', call.muted);
     q('#deafBtn').classList.toggle('off', call.deaf);
@@ -88,8 +100,14 @@ export function createVoice({ name, avatar, blocked, log }) {
     tile.timer = setTimeout(() => tile.classList.remove('talking'), 500);
   }
 
-  async function join() {
-    if (call) { minimised = false; return draw(); }
+  // peer = the friend whose chat you pressed call in: the call is private to you and them.
+  // Nobody else can join unless someone inside invites them; without an invite the server answers call-denied.
+  async function join(peer) {
+    if (call) {
+      minimised = false;
+      if (peer && !room.includes(peer)) device.emit({ t: 'call-invite', to: peer });
+      return draw();
+    }
     if (device?.ws?.readyState !== 1) throw new Error('Connect first');
     if (!window.AudioEncoder || !window.AudioDecoder) throw new Error('This browser is too old for voice. Update Chrome.');
     const ctx = new AudioContext({ sampleRate: 48000 }); // created inside the tap, or it stays silent
@@ -139,7 +157,8 @@ export function createVoice({ name, avatar, blocked, log }) {
     } catch (e) { leave(); throw e; }
     if (call !== c) return;
     minimised = false;
-    device.emit({ t: 'call-join' });
+    ringing = null;
+    device.emit({ t: 'call-join', ...(peer ? { to: peer } : {}) });
     draw();
   }
 
@@ -147,6 +166,7 @@ export function createVoice({ name, avatar, blocked, log }) {
     const c = call;
     if (!c) return;
     call = null;
+    sheet.close();
     if (tellServer) device.emit({ t: 'call-leave' });
     c.stream?.getTracks().forEach((t) => t.stop());
     for (const id of [...c.peers.keys()]) drop(c, id);
@@ -201,7 +221,9 @@ export function createVoice({ name, avatar, blocked, log }) {
       if (call) { for (const id of [...call.peers.keys()]) drop(call, id); device.emit({ t: 'call-join' }); }
       return draw();
     }
-    if (m.t === 'offline') { room = []; return draw(); }
+    if (m.t === 'offline') { room = []; ringing = null; return draw(); }
+    if (m.t === 'call-invited') { ringing = m.from; log(name(m.from) + ' is calling you'); return draw(); }
+    if (m.t === 'call-denied') { leave(false); return log('This call is private: you need an invite to join'); }
     if (m.t === 'call-room') { room = m.ids; return draw(); }
     const c = call;
     if (!c) return;
@@ -237,6 +259,7 @@ export function createVoice({ name, avatar, blocked, log }) {
   }
 
   q('#hang').onclick = () => leave();
+  q('#addBtn').onclick = () => sheet.open();
   q('#callMin').onclick = () => { minimised = true; draw(); };
   q('#micBtn').onclick = () => {
     call.muted = !call.muted;

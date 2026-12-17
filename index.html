@@ -293,7 +293,7 @@ body.wall #replyBar #replyX{background:none!important;border:0!important;color:#
 
 <script type="module">
 import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=2';
-import { createVoice } from './voice.js?v=4';
+import { createVoice } from './voice.js?v=6';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
 const REPLY = '\u0001reply:';
@@ -745,6 +745,15 @@ const voice = createVoice({
   name: (id) => nick(id),
   blocked: (id) => !!chats[id]?.mode,
   log,
+  // Add Member sheet: only real people who are online right now
+  members: () => [...(device?.online || [])].filter((id) => id !== device.id && !chats[id]?.mode),
+  invite: async (id) => {
+    if (!device.online.has(id)) throw new Error(nick(id) + ' went offline');
+    const text = '🔊 Join me in the voice channel';
+    const mid = await device.send(id, text); // sent right now to someone online: no push is requested
+    friendData(); people.friends[id] = 1; shareKey(id); shareStatus(id); save();
+    add(id, text, true, mid, { id: mid });
+  },
   avatar: (node, id) => {
     node.textContent = urls[id] ? '' : [...nick(id)][0].toUpperCase();
     node.style.background = urls[id] ? `center/cover url("${urls[id]}")` : `hsl(${hue(id)} 65% 50%)`;
@@ -752,7 +761,7 @@ const voice = createVoice({
     if (urls[id]) tint(node.parentNode, urls[id]);
   },
 });
-on('voice2', () => voice.join());
+on('voice2', () => voice.join(open)); // calling a friend: the call is private to you and them
 const caKey = async () => {
   const f = $('file').files[0] || $('file2').files[0];
   if (!f) throw new Error('Choose ca.json first');
