@@ -59,7 +59,12 @@ header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;st
 #peer .av{width:40px;height:40px;border:2px solid #a23cf0}
 #composer{position:relative;align-items:center}
 #composer .field{flex:1;display:flex;align-items:center;background:var(--soft);border-radius:18px;min-width:0}
-#composer .field textarea{background:none;border:0;margin:0}
+#composer .field textarea{flex:1;min-width:0;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;-webkit-appearance:none;appearance:none;margin:0;padding:14px 8px 14px 20px;font-size:17px;line-height:24px;height:52px;max-height:144px;overflow-y:auto;resize:none;border-radius:0;-webkit-tap-highlight-color:transparent}
+#composer .field textarea:focus{outline:0!important;border:0!important;box-shadow:none!important}
+#composer{align-items:flex-end}
+#composer #send{align-self:flex-end;height:52px}
+#composer .field{border-radius:28px!important;min-height:52px;align-items:flex-end}
+#composer #gifBtn{align-self:flex-end;margin-bottom:11px!important;height:auto!important;background:transparent!important;box-shadow:none!important;filter:none!important;text-shadow:none!important}
 #composer #gifBtn{width:auto;margin:0 12px 0 8px;padding:3px 7px;flex:none;background:none;color:#fff;border:2.5px solid #fff;border-radius:8px;font-weight:900;font-size:14px;line-height:17px;letter-spacing:.2px;box-shadow:none}
 #composer #gifBtn[hidden]{display:none}
 #find{margin:0 10px 8px;width:auto;flex:none}
@@ -75,10 +80,10 @@ body.wall #msgs div:not(.quote){background:#141328b3;color:#fff;border:1px solid
 body.wall #msgs div.out{background:linear-gradient(135deg,#46218fe6,#5028dce6);border-color:#8b5cf680}
 body.wall #msgs div.unsent{background:#1c2250b3;font-style:italic;color:#ffffffb3}
 body.wall #send{background:linear-gradient(135deg,#46218f,#5028dc);color:#fff;border:2px solid #8b5cf6;border-radius:18px}
-body.wall #composer .field{border-radius:999px;background:#1a1a2ecc;border:2px solid #ffffff3d}
+body.wall #composer .field{border-radius:28px;background:#1a1a2ecc;border:2px solid #ffffff3d;box-shadow:none!important;outline:0}
 body.wall #composer textarea{color:#fff}
 /* GIF button: white outlined badge, only shown while typing */
-body.wall #composer #gifBtn{margin:0 12px 0 8px;padding:3px 7px;background:none;color:#fff;border:2.5px solid #fff;border-radius:8px;font-weight:900;font-size:14px;line-height:17px;box-shadow:none;animation:gifpop .18s ease-out}
+body.wall #composer #gifBtn{margin:0 12px 11px 8px;padding:3px 7px;background:transparent;color:#fff;border:2.5px solid #fff;border-radius:8px;font-weight:900;font-size:14px;line-height:17px;box-shadow:none;animation:gifpop .18s ease-out}
 @keyframes gifpop{from{opacity:0;transform:translateX(8px) scale(.8)}}
 @media(prefers-reduced-motion:reduce){body.wall #composer #gifBtn{animation:none}}
 body.wall #composer ::placeholder{color:#fff9}
@@ -837,7 +842,8 @@ on('send', async () => {
   $('text').value = ''; syncGif();
 });
 // The GIF button only exists while something is being typed; the typed text becomes the first search
-const syncGif = () => { $('gifBtn').hidden = !$('text').value.trim() || !!chats[open]?.mode; };
+const grow = () => { const t = $('text'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 144) + 'px'; };
+const syncGif = () => { grow(); $('gifBtn').hidden = !$('text').value.trim() || !!chats[open]?.mode; };
 $('text').addEventListener('input', syncGif);
 const gifPicker = createGifPicker({
   search: (q, page) => {
