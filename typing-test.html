@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Typing test</title>
+<style>:root{color-scheme:light dark}body{font:18px system-ui;padding:12px}input{font:inherit;width:100%;box-sizing:border-box;padding:12px}pre{font-size:13px;white-space:pre-wrap}</style>
+<input id="t" type="text" placeholder="Type, then press Backspace">
+<pre id="log"></pre>
+<script>
+const t = document.getElementById('t'), log = document.getElementById('log');
+const lines = [];
+for (const type of ['beforeinput', 'input', 'focus', 'blur'])
+  t.addEventListener(type, (e) => show(type + ' ' + (e.inputType || '')));
+document.addEventListener('selectionchange', () => show('cursor moved'));
+function show(what) {
+  lines.unshift(`${what} | "${t.value}" | cursor ${t.selectionStart}-${t.selectionEnd}`);
+  log.textContent = lines.slice(0, 15).join('\n');
+}
+</script>
