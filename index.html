@@ -1,6 +1,7 @@
 <!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Private chat</title>
+<link rel="stylesheet" href="./gif.css">
 <style>
 :root{color-scheme:light dark;--bg:#fbfbfc;--soft:#ecedf0;--fg:#4e5058;--me:#5865f2}
 @media(prefers-color-scheme:dark){:root{--bg:#141519;--soft:#24262c;--fg:#dbdee1}}
@@ -64,7 +65,7 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <section id="chat" hidden>
 <header><button id="back">←</button><span id="peer"></span></header>
 <div class="scroll" id="msgs"></div>
-<footer id="composer"><textarea id="text" rows="1" placeholder="Message" style="resize:none"></textarea><button id="send">Send</button></footer>
+<footer id="composer"><textarea id="text" rows="1" placeholder="Message" style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button><button id="send">Send</button></footer>
 <div id="ro" hidden></div>
 </section>
 
@@ -107,6 +108,9 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 
 <script type="module">
 import { RelayClient, createCA, issueCertificate } from './relay-worker.js';
+import { makeGifMessage, parseGifMessage } from './gif.js';
+import { createGifPicker, renderGif } from './gif-picker.js';
+const preview = (t) => parseGifMessage(t) ? '🖼️ GIF' : t;
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
@@ -309,7 +313,7 @@ function drawList() {
     const m = last(id), mid = el('div', 'mid');
     mid.append(el('div', '')); mid.firstChild.append(el('b', '', nick(id)));
     if (people.nick[id]) mid.append(el('div', 'sub', id));
-    mid.append(el('div', '', mode ? (mode === 'blocked' ? '🚫 Blocked' : '🔇 Ignored') : m ? (m.out ? 'You: ' : '') + m.text : 'Tap to say hi'));
+    mid.append(el('div', '', mode ? (mode === 'blocked' ? '🚫 Blocked' : '🔇 Ignored') : m ? (m.out ? 'You: ' : '') + preview(m.text) : 'Tap to say hi'));
     row.append(av, mid, el('small', '', m ? ago(m.t) : ''));
     holdMenu(row, id, () => show(id));
     return row;
@@ -320,6 +324,7 @@ function drawComposer() {
   const mode = chats[open]?.mode;
   $('composer').hidden = !!mode; $('ro').hidden = !mode;
   if (mode) $('ro').textContent = (mode === 'blocked' ? '🚫 You blocked ' : '🔇 You ignored ') + label(open) + ' · read only';
+  syncGif();
 }
 // Long press (or right click) on a chat: Ignore or Block
 function holdMenu(node, id, tap) {
@@ -357,9 +362,17 @@ async function setMode(id, mode) {
   if (!mode) tell(id);
   log(mode ? `${mode === 'blocked' ? 'Blocked' : 'Ignored'} ${id}` : `${id} is back to normal`);
 }
+function bubble(m) {
+  const tick = m.mid ? (m.done ? '  ✓✓' : '  ✓') : '';
+  const gif = parseGifMessage(m.text); // validated again on every render
+  if (!gif) return el('div', m.out ? 'out' : '', m.text + tick);
+  const box = el('div', (m.out ? 'out ' : '') + 'gifmsg');
+  box.append(renderGif(gif, () => { $('msgs').scrollTop = $('msgs').scrollHeight; }), el('small', '', tick.trim()));
+  return box;
+}
 function drawChat() {
   drawComposer();
-  $('msgs').replaceChildren(...(chats[open]?.msgs || []).map((m) => el('div', m.out ? 'out' : '', m.text + (m.mid ? (m.done ? '  ✓✓' : '  ✓') : ''))));
+  $('msgs').replaceChildren(...(chats[open]?.msgs || []).map(bubble));
   $('msgs').scrollTop = $('msgs').scrollHeight;
 }
 // History is AES-GCM encrypted with a non-extractable key that never leaves this browser
@@ -571,17 +584,38 @@ $('stitle').onclick = async () => {
 on('done', () => page('home'));
 on('back', () => { open = null; page('home'); drawList(); });
 on('new', async () => { const id = (await ask('Friend’s device name', true))?.trim(); if (/^[\w-]{1,32}$/.test(id || '')) show(id); });
+async function deliver(text) {
+  const to = open, mid = await device.send(to, text);
+  friendData(); people.friends[to] = 1; shareKey(to); shareStatus(to); save();
+  add(to, text, true, mid);
+  setTimeout(() => { // still not delivered: ask the Worker to notify the friend
+    if (!chats[to]?.msgs.find((x) => x.mid === mid)?.done) device.emit({ t: 'poke', to });
+  }, 6000);
+}
 on('send', async () => {
   const text = $('text').value.trim();
   if (!vault) { log('Error: join first in Settings'); return page('home'); }
   if (!text || chats[open]?.mode) return;
-  const to = open, mid = await device.send(to, text);
-  friendData(); people.friends[to] = 1; shareKey(to); shareStatus(to); save();
-  $('text').value = ''; add(to, text, true, mid);
-  setTimeout(() => { // still not delivered: ask the Worker to notify the friend
-    if (!chats[to]?.msgs.find((x) => x.mid === mid)?.done) device.emit({ t: 'poke', to });
-  }, 6000);
+  await deliver(text);
+  $('text').value = ''; syncGif();
 });
+// The GIF button only exists while something is being typed; the typed text becomes the first search
+const syncGif = () => { $('gifBtn').hidden = !$('text').value.trim() || !!chats[open]?.mode; };
+$('text').addEventListener('input', syncGif);
+const gifPicker = createGifPicker({
+  search: (q, page) => {
+    if (device?.ws?.readyState !== 1) throw new Error('Connect first');
+    return device.gifs(q, page); // runs on the Worker, not in this browser
+  },
+  onError: (e) => log('Error: ' + e.message),
+  onPick: async (g) => {
+    if (!vault) return log('Error: join first in Settings');
+    if (!open || chats[open]?.mode) return;
+    await deliver(makeGifMessage(g)); // the whole payload is encrypted by device.send
+    $('text').value = ''; syncGif();
+  },
+});
+on('gifBtn', () => gifPicker.open($('text').value.trim()));
 $('text').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('send').click(); } };
 for (const id of ['file', 'file2']) $(id).addEventListener('change', () => {
   $(id).previousElementSibling.textContent = '✅ ' + ($(id).files[0]?.name || 'No file');
