@@ -56,6 +56,11 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 .filebtn input{display:none}
 /* Custom background: a veil of the theme colour keeps text readable in light and dark */
 body.wall::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(color-mix(in srgb,var(--bg) 55%,transparent),color-mix(in srgb,var(--bg) 55%,transparent)),var(--wall) center/cover no-repeat}
+/* Readability over a wallpaper: tinted message area and solid, higher-contrast bubbles */
+body.wall #msgs{background:color-mix(in srgb,var(--bg) 60%,transparent)}
+body.wall #msgs div:not(.out){background:var(--soft);color:light-dark(#1e1f22,#f2f3f5)}
+body.wall #msgs div{box-shadow:0 1px 4px #0005}
+body.wall #msgs div.out{background:#4752c4;color:#fff}
 </style>
 
 <section id="home">
