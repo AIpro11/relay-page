@@ -60,6 +60,11 @@ body.wall::before{content:"";position:fixed;inset:0;z-index:-1;background:linear
 body.wall #msgs div:not(.quote){-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border:1px solid #fff4;box-shadow:0 4px 14px #0003}
 body.wall #msgs div:not(.out){background:color-mix(in srgb,var(--bg) 55%,transparent);color:light-dark(#1e1f22,#f2f3f5)}
 body.wall #msgs div.out{background:color-mix(in srgb,#4752c4 72%,transparent);color:#fff}
+/* Frosted glass for Settings */
+body.wall #settings :is(header span,textarea,input:not([type=checkbox]),button:not(.sel),.filebtn,.sw,summary,.lbl,#log:not(:empty)){-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);background:color-mix(in srgb,var(--bg) 55%,transparent);color:light-dark(#1e1f22,#f2f3f5);border:1px solid #fff4;border-radius:12px;opacity:1}
+body.wall #settings :is(header span,summary,.lbl){padding:9px 11px;margin:4px 0}
+body.wall #settings header span{margin:0}
+body.wall #settings ::placeholder{color:inherit;opacity:.75}
 </style>
 
 <section id="home">
@@ -88,7 +93,7 @@ body.wall #msgs div.out{background:color-mix(in srgb,#4752c4 72%,transparent);co
 <button id="wallClear" type="button" hidden>Remove background</button>
 <button id="join">Join / Connect</button>
 <label class="sw"><span>Notifications</span><input id="notify" type="checkbox"></label>
-<div>Delete messages older than</div>
+<div class="lbl">Delete messages older than</div>
 <div class="seg" id="keep"><button data-d="30">30 days</button><button data-d="14">14 days</button><button data-d="7">7 days</button></div>
 <details id="setup" hidden><summary>First-time setup</summary>
 <button id="ca">Create CA (only once, ever)</button>
