@@ -24,7 +24,11 @@ const CSS = `
 #callTop{display:flex;gap:10px;align-items:center;font-weight:700}
 #call button{width:auto;margin:0}
 #tiles{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
-.tile{position:relative;flex:0 0 200px;display:grid;place-items:center;border-radius:14px;border:3px solid transparent;background:var(--soft)}
+.tile{position:relative;display:grid;place-items:center;min-width:0;border-radius:14px;border:3px solid transparent;background:var(--soft)}
+#tiles[data-n="1"] .tile{flex:none;margin:auto;width:min(100%,70vh);aspect-ratio:1}
+#tiles[data-n="2"] .tile{flex:1 1 0;min-height:150px}
+#tiles[data-n="3"]{display:grid;grid-template-columns:1fr 1fr;align-content:start}
+#tiles[data-n="3"] .tile{aspect-ratio:1}
 .tile.talking{border-color:#23a55a}
 .tile .av{width:88px;height:88px;font-size:34px}
 .tile span{position:absolute;bottom:8px;padding:6px 14px;border-radius:10px;background:#0009;color:#fff;font-weight:600;font-size:14px}
@@ -61,6 +65,7 @@ export function createVoice({ name, avatar, blocked, log }) {
     q('#micBtn').classList.toggle('off', call.muted);
     q('#deafBtn').classList.toggle('off', call.deaf);
     const ids = [device.id, ...[...call.peers.keys()].filter((id) => !blocked(id))];
+    q('#tiles').dataset.n = Math.min(ids.length, 3); // 3 means three or more
     q('#tiles').replaceChildren(...ids.map((id) => {
       const tile = html('<div class="tile"><div class="av"></div><span></span></div>');
       tile.dataset.id = id;
