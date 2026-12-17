@@ -191,6 +191,7 @@ export class Room {
     if (!ready && m.t === 'enroll') return this.enroll(ws, id, m.req);
     if (ready && exp <= Date.now()) return ws.close(4001, 'certificate expired');
     if (!ready) return;
+    if (m.t === 'profPut' || m.t === 'profGet') return this.profile(ws, m);
     if (typeof m.t === 'string' && m.t.startsWith('admin')) return this.admin(ws, m);
     if (m.t === 'vapid') return this.send(ws, { t: 'vapid', key: (await this.vapid()).k });
     if (m.t === 'sub') return this.subscribe(id, m.endpoint);
@@ -285,6 +286,29 @@ export class Room {
     else if (!res.ok) console.log('push failed', res.status);
   }
 
+  // Encrypted profile pictures: the Worker holds ciphertext only and never sees a key
+  async profile(ws, m) {
+    const { id } = ws.deserializeAttachment(); // you can only write your own
+    const store = this.state.storage;
+    const reply = (ok, data) => this.send(ws, { t: 'adminResult', rid: m.rid, ok, data });
+    if (m.t === 'profPut') {
+      const { ver, hash, iv, ct } = m;
+      if (!Number.isSafeInteger(ver) || ![hash, iv, ct].every((x) => typeof x === 'string') ||
+          ct.length > 40000 || iv.length > 32 || hash.length > 64) return reply(false, 'bad profile');
+      const old = await store.get('prof:' + id);
+      if (old && old.ver >= ver) return reply(false, 'old version');
+      await store.put('prof:' + id, { ver, hash, iv, ct }); // replaces the previous one
+      return reply(true);
+    }
+    const out = [];
+    for (const [peer, ver] of Object.entries(m.have || {}).slice(0, 10)) {
+      if (!ID_RE.test(peer)) continue;
+      const p = await store.get('prof:' + peer);
+      if (p && p.ver > ver) out.push({ id: peer, ...p });
+    }
+    reply(true, out);
+  }
+
   async admin(ws, m) {
     const att = ws.deserializeAttachment();
     const reply = (ok, data) => this.send(ws, { t: 'adminResult', rid: m.rid, ok, data });
@@ -345,6 +369,7 @@ export class Room {
       await store.delete('cert:' + m.id);
       await store.delete('approved:' + m.id);
       await store.delete('push:' + m.id);
+      await store.delete('prof:' + m.id);
       for (const w of this.state.getWebSockets(m.id)) w.close(4001, 'revoked');
       this.broadcast({ t: 'presence', id: m.id, online: false });
       return reply(true, serial);

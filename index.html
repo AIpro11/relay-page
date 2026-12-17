@@ -37,6 +37,9 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 #ro{margin:8px 10px calc(8px + env(safe-area-inset-bottom));padding:10px 14px;border-radius:12px;background:var(--soft);text-align:center;font-size:14px;opacity:.8}
 #sheet{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:10}
 #sheet .card{width:100%;max-width:560px;background:var(--bg);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+#stories{display:flex;flex:none;gap:8px;overflow-x:auto;padding:0 10px 8px}
+#stories button{display:flex;flex:none;gap:10px;align-items:center;width:auto;max-width:240px;margin:0;text-align:left}
+#stories .mid div{font-size:13px;opacity:.7}
 #sheet .card b{display:block;padding:4px 4px 8px}
 #sheet .danger{color:#f23f43}
 #pub{resize:none}#pub:not(:placeholder-shown){display:none}
@@ -54,6 +57,7 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <section id="home">
 <header><span>Messages <small id="status">offline</small></span><button id="new">＋</button><button id="gear">⚙️</button></header>
 <div id="banner"></div>
+<div id="stories"></div>
 <div class="scroll" id="chats"></div>
 </section>
 
@@ -70,6 +74,7 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 <textarea id="pub" placeholder="CA public key"></textarea>
 <input id="name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="your device name">
 <input id="dname" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="32" placeholder="Display name (friends see this)">
+<label class="filebtn"><span>🖼️ Change profile picture</span><input id="pfp" type="file" accept="image/*" hidden></label>
 <button id="join">Join / Connect</button>
 <label class="sw"><span>Notifications</span><input id="notify" type="checkbox"></label>
 <div>Delete messages older than</div>
@@ -132,6 +137,147 @@ async function tell(id) {
 }
 const tellAll = () => device?.online.forEach(tell);
 
+// ── Status: short text sent end-to-end to friends, shown only while the sender is online ──
+const STATUS = '\u0001status:';
+const clean = (t) => t.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim().slice(0, 60);
+async function shareStatus(id) {
+  if (!vault || !people.friends?.[id] || chats[id]?.mode || !device.online.has(id)) return;
+  const mine = people.myStatus || '', before = (people.toldStatus ??= {})[id];
+  if ((before ?? '') === mine) return;
+  people.toldStatus[id] = mine;
+  try { await device.send(id, STATUS + mine); await save(); }
+  catch { people.toldStatus[id] = before; }
+}
+function card(id, title, text, onclick) {
+  const b = el('button', '');
+  const av = el('div', 'av' + (device?.online.has(id) ? ' on' : ''), [...title][0].toUpperCase());
+  av.style.background = urls[id] ? `center/cover url("${urls[id]}")` : `hsl(${hue(id)} 65% 50%)`;
+  if (urls[id]) av.textContent = '';
+  const mid = el('div', 'mid');
+  mid.append(el('b', '', title), el('div', '', text));
+  b.append(av, mid); b.onclick = onclick;
+  return b;
+}
+function drawStatus() {
+  if (!device) return $('stories').replaceChildren();
+  const friends = [...device.online].filter((id) => id !== device.id && !chats[id]?.mode && people.status?.[id]);
+  $('stories').replaceChildren(
+    card(device.id, 'My status', people.myStatus || 'Tap to set', setStatus),
+    ...friends.map((id) => card(id, nick(id), people.status[id], () => show(id))));
+}
+async function setStatus() {
+  if (!vault) return log('Error: join first in Settings');
+  const text = await ask('Your status (leave empty to clear)', true);
+  if (text === null) return;
+  people.myStatus = clean(text);
+  drawStatus(); await save();
+  device.online.forEach(shareStatus);
+}
+
+// ── Encrypted profile pictures ──
+const PFP = '\u0001pk:';
+const urls = {};
+const b64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const sha = async (s) => b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+const aes = (k) => crypto.subtle.importKey('raw', unb(k), 'AES-GCM', false, ['encrypt', 'decrypt']);
+const newKey = () => b64(crypto.getRandomValues(new Uint8Array(32)));
+function friendData() {
+  people.friends ??= Object.fromEntries(Object.keys(chats).filter((id) => chats[id].msgs?.some((m) => m.out)).map((id) => [id, 1]));
+  people.keys ??= {}; people.sent ??= {}; people.myKey ??= newKey();
+}
+async function shareKey(id) {
+  if (!vault || !people.friends?.[id] || chats[id]?.mode || !device.online.has(id) || people.sent[id] === people.myKey) return;
+  people.sent[id] = people.myKey;
+  try { await device.send(id, PFP + JSON.stringify({ k: people.myKey, need: !people.keys[id] })); await save(); }
+  catch { delete people.sent[id]; }
+}
+async function gotKey_(from, body) {
+  friendData();
+  const { k, need } = JSON.parse(body);
+  if (people.keys[from] !== k) {
+    people.keys[from] = k;
+    await device.store.del('pfp:' + from);
+    URL.revokeObjectURL(urls[from]); delete urls[from];
+  }
+  if (need) { delete people.sent[from]; delete people.toldStatus?.[from]; }
+  await save(); drawList(); shareKey(from); shareStatus(from); syncPfps();
+}
+async function openPfp(id, p, key) {
+  const bytes = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: unb(p.iv), additionalData: new TextEncoder().encode(id + '|' + p.ver) }, await aes(key), unb(p.ct));
+  URL.revokeObjectURL(urls[id]); delete urls[id];
+  if (bytes.byteLength) urls[id] = URL.createObjectURL(new Blob([bytes]));
+}
+let syncing;
+function syncPfps() {
+  return syncing ??= (async () => {
+    friendData();
+    const ids = [device.id, ...Object.keys(people.keys).filter((id) => !chats[id]?.mode)];
+    const have = {};
+    for (const id of ids) {
+      const p = await device.store.get('pfp:' + id);
+      const key = id === device.id ? people.myKey : people.keys[id];
+      have[id] = p?.ver || 0;
+      if (p && !urls[id]) await openPfp(id, p, key).catch(() => { have[id] = 0; });
+    }
+    drawList();
+    for (let i = 0; i < ids.length; i += 10) { // batches of 10, only newer versions come back
+      const got = await device.adminCall('profGet', { have: Object.fromEntries(ids.slice(i, i + 10).map((id) => [id, have[id]])) });
+      for (const { id, ...p } of got) {
+        const key = id === device.id ? people.myKey : people.keys[id];
+        if (p.ver <= have[id] || p.hash !== await sha(p.ct)) continue;
+        try { await openPfp(id, p, key); await device.store.set('pfp:' + id, p); } catch {} // old key: wait for the new one
+      }
+      drawList();
+    }
+  })().catch((e) => log('Picture sync: ' + e.message)).finally(() => { syncing = null; });
+}
+async function publish(bytes) {
+  const ver = Math.max(Date.now(), ((await device.store.get('pfp:' + device.id))?.ver || 0) + 1);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = b64(await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(device.id + '|' + ver) }, await aes(people.myKey), bytes));
+  const p = { ver, hash: await sha(ct), iv: b64(iv), ct };
+  await device.adminCall('profPut', p);
+  await device.store.set('pfp:' + device.id, p);
+  await openPfp(device.id, p, people.myKey);
+}
+async function compress(file) { // square 128 px, at most 24 KB
+  const img = await createImageBitmap(file), side = Math.min(img.width, img.height);
+  const c = Object.assign(document.createElement('canvas'), { width: 128, height: 128 });
+  c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 128, 128);
+  for (const q of [0.8, 0.6, 0.4]) {
+    const blob = await new Promise((r) => c.toBlob(r, 'image/webp', q));
+    if (blob.size <= 24000) return blob.arrayBuffer();
+  }
+  throw new Error('Picture is too large');
+}
+$('pfp').onchange = async () => {
+  try {
+    if (!vault || device.ws?.readyState !== 1) throw new Error('Connect first');
+    friendData();
+    await publish(await compress($('pfp').files[0]));
+    await save(); log('Profile picture updated');
+  } catch (e) { log('Error: ' + e.message); }
+  $('pfp').value = '';
+};
+// After blocking or ignoring someone, change the key so they cannot open future pictures
+async function rotateKey(id) {
+  friendData();
+  delete people.friends[id];
+  const mine = await device.store.get('pfp:' + device.id);
+  const old = mine && await aes(people.myKey);
+  const bytes = mine && await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: unb(mine.iv), additionalData: new TextEncoder().encode(device.id + '|' + mine.ver) }, old, unb(mine.ct));
+  const previous = people.myKey;
+  people.myKey = newKey();
+  try { if (bytes) await publish(bytes); } catch (e) { people.myKey = previous; throw e; }
+  await save();
+  Object.keys(people.friends).forEach(shareKey);
+}
+setInterval(() => device?.ws?.readyState === 1 && vault && syncPfps(), 5 * 60000);
+
 // Resolves to true/false, or with input: the typed text/null
 function ask(text, input = false) {
   return new Promise((done) => {
@@ -150,6 +296,7 @@ function drawPeer() {
 }
 
 function drawList() {
+  drawStatus();
   const ids = new Set([...Object.keys(chats), ...(device?.online || [])]);
   ids.delete(device?.id);
   const last = (id) => chats[id]?.msgs.at(-1);
@@ -158,6 +305,7 @@ function drawList() {
     const row = el('button', 'row' + (chats[id]?.unread ? ' unread' : '') + (mode ? ' muted' : ''));
     const av = el('div', 'av' + (device?.online.has(id) ? ' on' : ''), [...nick(id)][0].toUpperCase());
     av.style.background = `hsl(${hue(id)} 65% 50%)`;
+    if (urls[id]) { av.textContent = ''; av.style.background = `center/cover url("${urls[id]}")`; }
     const m = last(id), mid = el('div', 'mid');
     mid.append(el('div', '')); mid.firstChild.append(el('b', '', nick(id)));
     if (people.nick[id]) mid.append(el('div', 'sub', id));
@@ -201,9 +349,11 @@ async function setMode(id, mode) {
   const c = chats[id] ??= { msgs: [] };
   if (mode) c.mode = mode; else delete c.mode;
   delete people.told[id]; // send our name again after unblocking
+  delete people.toldStatus?.[id];
   if (mode) for (const k of await device.store.keys(`out:${id}:`)) await device.store.del(k);
   drawList(); if (open === id) drawChat();
   await save();
+  if (mode) await rotateKey(id).catch((e) => log('Picture key not changed: ' + e.message));
   if (!mode) tell(id);
   log(mode ? `${mode === 'blocked' ? 'Blocked' : 'Ignored'} ${id}` : `${id} is back to normal`);
 }
@@ -272,13 +422,19 @@ const make = () => {
     url: RELAY_URL, id: $('name').value.trim(), caPublicKey: JSON.parse($('pub').value),
     onMessage: (m) => {
       if (chats[m.from]?.mode) return;
+      if (m.text.startsWith(PFP)) return gotKey_(m.from, m.text.slice(PFP.length));
+      if (m.text.startsWith(STATUS)) {
+        (people.status ??= {})[m.from] = clean(m.text.slice(STATUS.length));
+        drawList();
+        return save();
+      }
       if (!m.text.startsWith(NAME)) return add(m.from, m.text, false);
       const name = m.text.slice(NAME.length).replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 32);
       if (name) people.nick[m.from] = name; else delete people.nick[m.from];
       drawList(); if (open === m.from) { drawPeer(); drawComposer(); }
       return save();
     },
-    onPresence: (id, online) => { drawList(); if (online) tell(id); },
+    onPresence: (id, online) => { drawList(); if (online) { tell(id); shareKey(id); shareStatus(id); } },
   });
 };
 const on = (id, fn) => $(id).onclick = async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); } };
@@ -313,7 +469,7 @@ async function join() {
         if (e.data === 'pong' || JSON.parse(e.data).t !== 'welcome') return;
         waiting.remove();
         $('status').textContent = '· ' + d.id; $('banner').textContent = '';
-        setTimeout(() => { drawList(); tellAll(); });
+        setTimeout(() => { drawList(); tellAll(); friendData(); d.online.forEach(shareKey); d.online.forEach(shareStatus); syncPfps(); });
       });
       d.ws.addEventListener('close', (e) => {
         $('status').textContent = '· offline'; isAdmin = false; drawAdmin();
@@ -420,6 +576,7 @@ on('send', async () => {
   if (!vault) { log('Error: join first in Settings'); return page('home'); }
   if (!text || chats[open]?.mode) return;
   const to = open, mid = await device.send(to, text);
+  friendData(); people.friends[to] = 1; shareKey(to); shareStatus(to); save();
   $('text').value = ''; add(to, text, true, mid);
   setTimeout(() => { // still not delivered: ask the Worker to notify the friend
     if (!chats[to]?.msgs.find((x) => x.mid === mid)?.done) device.emit({ t: 'poke', to });
