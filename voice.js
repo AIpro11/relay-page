@@ -24,7 +24,7 @@ const CSS = `
 #callTop{display:flex;gap:10px;align-items:center;font-weight:700}
 #call button{width:auto;margin:0}
 #tiles{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
-.tile{position:relative;flex:1 0 150px;display:grid;place-items:center;border-radius:14px;border:3px solid transparent}
+.tile{position:relative;flex:0 0 200px;display:grid;place-items:center;border-radius:14px;border:3px solid transparent;background:var(--soft)}
 .tile.talking{border-color:#23a55a}
 .tile .av{width:88px;height:88px;font-size:34px}
 .tile span{position:absolute;bottom:8px;padding:6px 14px;border-radius:10px;background:#0009;color:#fff;font-weight:600;font-size:14px}
