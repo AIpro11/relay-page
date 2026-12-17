@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Private chat</title>
-<link rel="stylesheet" href="./gif.css">
+<link rel="stylesheet" href="./gif.css?v=3">
 <style>
 :root{color-scheme:light dark;--bg:#fbfbfc;--soft:#ecedf0;--fg:#4e5058;--me:#5865f2}
 @media(prefers-color-scheme:dark){:root{--bg:#141519;--soft:#24262c;--fg:#dbdee1}}
@@ -108,8 +108,8 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 
 <script type="module">
 import { RelayClient, createCA, issueCertificate } from './relay-worker.js';
-import { makeGifMessage, parseGifMessage } from './gif.js';
-import { createGifPicker, renderGif } from './gif-picker.js';
+import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
+import { createGifPicker, renderGif } from './gif-picker.js?v=3';
 const preview = (t) => parseGifMessage(t) ? '🖼️ GIF' : t;
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };

@@ -1,4 +1,4 @@
-import { trustedGifUrl } from './gif.js';
+import { trustedGifUrl } from './gif.js?v=3';
 
 const make = (tag, props = {}) => Object.assign(document.createElement(tag), props);
 
@@ -12,40 +12,37 @@ export function renderGif(g, onLoad) {
   return img;
 }
 
-// Bottom sheet with search + trending, two-column layout where every GIF keeps its own shape.
+// Bottom sheet with search + trending. The results scroll; every GIF keeps its own size.
 // search(query, page) → { items: [{ url, preview, w, h }], hasNext }. onPick receives the chosen item.
 export function createGifPicker({ search, onPick, onError = console.error }) {
   const input = make('input', { type: 'search', placeholder: 'Search GIFs', autocomplete: 'off', enterKeyHint: 'search' });
-  const cols = [make('div', { className: 'gifcol' }), make('div', { className: 'gifcol' })];
   const grid = make('div', { className: 'gifgrid' });
+  const scroller = make('div', { className: 'gifscroll' });
   const status = make('span', { className: 'gifstatus' });
   const more = make('button', { textContent: 'More', hidden: true });
   const foot = make('div', { className: 'giffoot' });
   const card = make('div', { className: 'card' });
   const sheet = make('div', { id: 'gifSheet', hidden: true });
-  grid.append(...cols);
+  scroller.append(grid);
   foot.append(status, more, make('small', { textContent: 'Powered by KLIPY' }));
-  card.append(input, grid, foot);
+  card.append(input, scroller, foot);
   sheet.append(card);
   document.body.append(sheet);
 
-  let query = '', page = 1, token = 0, timer, count = 0, heights = [0, 0];
+  let query = '', page = 1, token = 0, timer, count = 0;
 
-  // each new GIF goes into the shorter column, so the two columns stay even
   function cell(g) {
-    const ratio = g.w && g.h ? g.h / g.w : 1;
     const b = make('button', { className: 'gifcell', type: 'button' });
-    b.style.aspectRatio = g.w && g.h ? `${g.w} / ${g.h}` : '1 / 1';
-    b.append(make('img', { src: g.preview, alt: 'GIF', loading: 'lazy', decoding: 'async', referrerPolicy: 'no-referrer' }));
+    const img = make('img', { src: g.preview, alt: 'GIF', loading: 'lazy', decoding: 'async', referrerPolicy: 'no-referrer' });
+    if (g.w && g.h) { img.width = g.w; img.height = g.h; } // browser reserves the right height before the image loads
+    b.append(img);
     b.onclick = () => { close(); Promise.resolve(onPick(g)).catch(onError); };
-    const i = heights[0] <= heights[1] ? 0 : 1;
-    heights[i] += ratio;
-    cols[i].append(b);
+    grid.append(b);
   }
 
   async function load(reset) {
     const mine = ++token; // a newer search makes older answers be ignored
-    if (reset) { page = 1; count = 0; heights = [0, 0]; cols.forEach((c) => c.replaceChildren()); grid.scrollTop = 0; }
+    if (reset) { page = 1; count = 0; grid.replaceChildren(); scroller.scrollTop = 0; }
     status.textContent = 'Loading…'; more.hidden = true;
     try {
       const r = await search(query, page);
