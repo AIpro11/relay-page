@@ -58,17 +58,26 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 .seg button.sel{background:var(--me);color:#fff}
 .filebtn{display:block;background:var(--soft);border-radius:12px;padding:11px;margin:4px 0;text-align:center}
 .filebtn input{display:none}
-/* Custom background: a veil of the theme colour keeps text readable in light and dark */
-body.wall::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(color-mix(in srgb,var(--bg) 55%,transparent),color-mix(in srgb,var(--bg) 55%,transparent)),var(--wall) center/cover no-repeat}
-/* Frosted-glass bubbles over a wallpaper: blur hides busy detail, tint keeps text readable */
-body.wall #msgs div:not(.quote){-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border:1px solid #fff4;box-shadow:0 4px 14px #0003}
-body.wall #msgs div:not(.out){background:color-mix(in srgb,var(--bg) 55%,transparent);color:light-dark(#1e1f22,#f2f3f5)}
-body.wall #msgs div.out{background:color-mix(in srgb,#4752c4 72%,transparent);color:#fff}
-/* Frosted glass for Settings */
-body.wall #settings :is(header span,textarea,input:not([type=checkbox]),button:not(.sel),.filebtn,.sw,summary,.lbl,#log:not(:empty)){-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);background:color-mix(in srgb,var(--bg) 55%,transparent);color:light-dark(#1e1f22,#f2f3f5);border:1px solid #fff4;border-radius:12px;opacity:1}
+/* Custom background: shown sharp, only slightly dimmed, with clear glass on top (no blur) */
+body.wall{color:#fff;text-shadow:0 1px 3px #000a}
+body.wall::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#0004,#0004),var(--wall) center/cover no-repeat}
+body.wall :is(#msgs div:not(.quote),#stories button,#chats .row,#composer textarea,#composer button,header,#ro){background:#ffffff1a;color:#fff;border:1px solid #fff3}
+body.wall #msgs div.out{background:#4752c466}
+body.wall :is(#composer,#home header,#chat header){color:#fff}
+body.wall header{border-width:0 0 1px}
+body.wall #composer ::placeholder{color:#fffc}
+body.wall #chats .row{margin-bottom:6px;opacity:1}
+/* Clear glass for Settings */
+body.wall #settings :is(header span,textarea,input:not([type=checkbox]),button:not(.sel),.filebtn,.sw,summary,.lbl,#log:not(:empty)){background:#ffffff1a;color:#fff;border:1px solid #fff3;border-radius:12px;opacity:1}
 body.wall #settings :is(header span,summary,.lbl){padding:9px 11px;margin:4px 0}
 body.wall #settings header span{margin:0}
 body.wall #settings ::placeholder{color:inherit;opacity:.75}
+/* Solid popups and the call screen keep the normal text colour */
+body.wall :is(#dlg,#sheet,#call){color:var(--fg);text-shadow:none}
+/* Status cards pop out from the page */
+#stories{padding:4px 10px 16px}
+#stories button{border:1px solid #8884;border-radius:16px;box-shadow:0 6px 14px #0005}
+#stories button:active{transform:scale(.96)}
 /* Header emoji buttons: no grey box */
 header button{background:none}
 body.wall #settings header button{background:none!important;border:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
