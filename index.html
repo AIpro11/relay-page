@@ -182,6 +182,46 @@ body.tint #gifSheet .card{color:#fff;border:1.5px solid transparent;background:l
 body.tint #gifSheet .card :is(input,button,.grip){border-color:color-mix(in srgb,var(--wa) 55%,transparent)}
 body.tint #gifSheet .card :is(input,button:not([aria-label*=close i])){background:color-mix(in srgb,var(--wd1) 45%,transparent);color:#fff}
 body.tint #gifSheet .card :is(button.sel,button.on,button.active,button[aria-pressed=true]){background:linear-gradient(135deg,var(--wd1),var(--wd2)) padding-box,linear-gradient(135deg,var(--wa),var(--wb)) border-box;border:2px solid transparent}
+
+/* ── Message options sheet + swipe to reply (follows the background colours) ── */
+#msgs{position:relative;overflow-x:hidden}
+#msgs div{touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#msgs img{-webkit-user-drag:none;user-drag:none}
+.mo-swipe-ic{position:absolute;z-index:0;top:0;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;pointer-events:none;opacity:0;transform:scale(.4);color:#fff;background:color-mix(in srgb,var(--wd2,#5028dc) 70%,#0d0c22);border:1.5px solid color-mix(in srgb,var(--wa,#8b5cf6) 60%,transparent)}
+.mo-swipe-ic.l{left:14px}.mo-swipe-ic.r{right:14px}
+.mo-swipe-ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.mo-swipe-ic.armed{background:linear-gradient(135deg,var(--wd1,#46218f),var(--wd2,#5028dc));border-color:var(--wa,#8b5cf6);box-shadow:0 0 16px color-mix(in srgb,var(--wa,#8b5cf6) 70%,transparent)}
+#replyBar:not([hidden]){animation:moBar .22s ease-out}
+@keyframes moBar{from{opacity:0;transform:translateY(12px)}}
+#moSheet{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center}
+#moSheet[hidden]{display:none}
+#moSheet::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 70% at 50% 100%,color-mix(in srgb,var(--wa,#8b5cf6) 24%,transparent),#000a 72%);opacity:0;transition:opacity .25s}
+#moSheet.show::before{opacity:1}
+#moSheet .mo-card{position:relative;z-index:1;width:calc(100% - 24px);max-width:540px;margin:0 0 calc(12px + env(safe-area-inset-bottom));padding:10px 16px 16px;color:#fff;border-radius:34px;touch-action:none;-webkit-user-select:none;user-select:none;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--wk1,#241046) 90%,transparent),color-mix(in srgb,#0b0a1e 92%,transparent) 55%,color-mix(in srgb,var(--wk2,#131c4d) 90%,transparent));
+  -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
+  box-shadow:0 -6px 38px color-mix(in srgb,var(--wa,#8b5cf6) 30%,transparent),0 18px 50px #0009,inset 0 0 40px color-mix(in srgb,var(--wd1,#46218f) 25%,transparent)}
+#moSheet .mo-card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;
+  background:linear-gradient(150deg,var(--wa,#8b5cf6),color-mix(in srgb,var(--wa,#8b5cf6) 25%,transparent) 38%,color-mix(in srgb,var(--wb,#3b82f6) 25%,transparent) 65%,var(--wb,#3b82f6));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.mo-grip{display:block;width:46px;height:5px;margin:0 auto 16px;border-radius:3px;background:color-mix(in srgb,var(--wa,#8b5cf6) 45%,#fff3)}
+.mo-head{display:flex;gap:16px;align-items:center;padding:0 6px 14px}
+.mo-ic{flex:none;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--wd1,#46218f) 55%,#0d0c22);border:1px solid color-mix(in srgb,var(--wa,#8b5cf6) 30%,transparent)}
+.mo-ic svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mo-head b{display:block;font-size:21px;font-weight:600}
+.mo-head small{display:block;margin-top:3px;font-size:15.5px;opacity:.85}
+#moSheet .mo-btn{display:flex;align-items:center;gap:22px;width:100%;height:56px;margin:10px 0 0;padding:0 22px;border-radius:30px;color:#fff;font-size:19px;text-align:left;
+  background:color-mix(in srgb,#fff 5%,#13122b);border:1px solid color-mix(in srgb,var(--wa,#8b5cf6) 26%,#ffffff1a);
+  animation:moIn .34s cubic-bezier(.2,.9,.3,1) backwards;animation-delay:calc(var(--i) * 45ms + 90ms);transition:transform .12s}
+#moSheet .mo-btn:active{transform:scale(.97)}
+#moSheet .mo-btn svg{flex:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#moSheet .mo-btn.primary{border:1.5px solid transparent;
+  background:radial-gradient(circle at 92% 95%,color-mix(in srgb,var(--wb,#3b82f6) 70%,transparent),transparent 55%) padding-box,linear-gradient(100deg,var(--wd1,#46218f),var(--wd2,#5028dc)) padding-box,linear-gradient(120deg,var(--wa,#8b5cf6),var(--wb,#3b82f6)) border-box;
+  box-shadow:0 0 22px color-mix(in srgb,var(--wa,#8b5cf6) 40%,transparent)}
+#moSheet .mo-btn.danger{color:#ff5a73;background:color-mix(in srgb,#ff3366 14%,#1a0d1f);border-color:#ff336666}
+#moSheet .mo-btn.cancel{margin-top:14px;height:52px;background:color-mix(in srgb,#fff 4%,#11102a)}
+@keyframes moIn{from{opacity:0;transform:translateY(16px) scale(.97)}}
+@media(prefers-reduced-motion:reduce){#moSheet .mo-btn{animation:none}}
 </style>
 
 <section id="home">
@@ -250,7 +290,6 @@ import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=2';
 import { createVoice } from './voice.js?v=4';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { onLongPress, createActionSheet } from './msg-actions.js?v=1';
 const REPLY = '\u0001reply:';
 const preview = (t) => parseGifMessage(t) ? '🖼️ GIF' : t;
 const $ = (id) => document.getElementById(id);
@@ -590,7 +629,7 @@ function bubble(m) {
     box = el('div', out);
     box.append(...quote(m), document.createTextNode(m.text + tick));
   }
-  onLongPress(box, () => openMenu(m));
+  gesture(box, m);
   return box;
 }
 function drawChat() {
@@ -988,7 +1027,6 @@ $('wallClear').onclick = () => {
 
 // ── Long-press menu: Reply, Copy, Delete for me, Unsend for everyone ──
 const UNSEND_WINDOW = 6 * 3600000; // the Worker forgets message ids after 6 hours
-const actionSheet = createActionSheet();
 const snippet = (m) => (parseGifMessage(m.text) ? '🖼️ GIF' : m.text).replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim().slice(0, 100);
 const parseReply = (t) => {
   try {
@@ -998,17 +1036,131 @@ const parseReply = (t) => {
   } catch { return null; }
 };
 const safe = (fn) => async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); ask(e.message); } };
+const MO = {
+  chat: '<path d="M12 3C7 3 3 6.6 3 11c0 2 .8 3.8 2.2 5.2L4 21l4.6-1.6c1 .3 2.2.5 3.4.5 5 0 9-3.6 9-8S17 3 12 3z"/>',
+  reply: '<path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 015.5 5.5V19"/>',
+  copy: '<rect x="9" y="9" width="11.5" height="12" rx="2.5"/><path d="M15 5.5V5a2 2 0 00-2-2H6a2 2 0 00-2 2v9a2 2 0 002 2h.5"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+  send: '<path d="M21 3L10 14M21 3l-6.5 18-3.5-8-8-3.5z"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+};
+const moSvg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${MO[k]}</svg>`;
+const moRoot = Object.assign(document.createElement('div'), { id: 'moSheet', hidden: true });
+moRoot.innerHTML = `<div class="mo-card"><i class="mo-grip"></i><div class="mo-head"><span class="mo-ic">${moSvg('chat')}</span><div><b>Message Options</b><small>Choose an action for this message</small></div></div><div class="mo-list"></div></div>`;
+document.body.append(moRoot);
+const moCard = moRoot.firstElementChild;
+let moClosing = false;
+function moOpen(actions) {
+  const list = moCard.querySelector('.mo-list');
+  list.replaceChildren(...[...actions, { label: 'Cancel', icon: 'x', cancel: true }].map((a, i) => {
+    const btn = Object.assign(document.createElement('button'), { type: 'button' });
+    btn.className = 'mo-btn' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : '') + (a.cancel ? ' cancel' : '');
+    btn.style.setProperty('--i', i);
+    btn.innerHTML = moSvg(a.icon) + '<span></span>';
+    btn.lastElementChild.textContent = a.label;
+    btn.onclick = () => { moClose(); if (!a.cancel) a.run(); };
+    return btn;
+  }));
+  moCard.getAnimations().forEach((x) => x.cancel());
+  moCard.style.transform = '';
+  moClosing = false;
+  moRoot.hidden = false;
+  navigator.vibrate?.(10);
+  requestAnimationFrame(() => moRoot.classList.add('show'));
+  moCard.animate([{ transform: 'translateY(60px) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.2,.9,.3,1.1)' });
+}
+function moClose() {
+  if (moClosing || moRoot.hidden) return;
+  moClosing = true;
+  moRoot.classList.remove('show');
+  const out = moCard.animate([{ transform: moCard.style.transform || 'none', opacity: 1 }, { transform: 'translateY(80px) scale(.96)', opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+  out.onfinish = () => { moRoot.hidden = true; out.cancel(); moCard.style.transform = ''; moClosing = false; };
+}
+moRoot.onclick = (e) => e.target === moRoot && moClose();
+{ // drag the sheet down to close it (taps on buttons still work)
+  let y = null, dy = 0;
+  moCard.onpointerdown = (e) => { y = e.clientY; dy = 0; };
+  moCard.onpointermove = (e) => {
+    if (y === null) return;
+    dy = Math.max(0, e.clientY - y);
+    if (dy < 8) return;
+    moCard.setPointerCapture(e.pointerId);
+    moCard.style.transform = `translateY(${dy}px)`;
+  };
+  moCard.onpointerup = moCard.onpointercancel = () => {
+    if (y === null) return;
+    y = null;
+    if (dy > 70) moClose();
+    else if (dy) { moCard.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.34,1.56,.64,1)' }); moCard.style.transform = ''; }
+  };
+}
 function openMenu(m) {
   if (chats[open]?.mode) return;
   const to = open, actions = [];
   if (!m.unsent) {
-    actions.push({ label: 'Reply', run: () => setReply(m) });
-    actions.push({ label: 'Copy', run: safe(() => copyText(m)) });
+    actions.push({ label: 'Reply', icon: 'reply', primary: true, run: () => setReply(m) });
+    actions.push({ label: 'Copy', icon: 'copy', run: safe(() => copyText(m)) });
   }
-  actions.push({ label: 'Delete for me', run: safe(() => removeLocal(to, m)) });
+  actions.push({ label: 'Delete for me', icon: 'trash', run: safe(() => removeLocal(to, m)) });
   if (m.out && m.mid && !m.unsent && Date.now() - m.t < UNSEND_WINDOW)
-    actions.push({ label: 'Unsend for everyone', danger: true, run: safe(() => unsend(to, m)) });
-  actionSheet.open(actions);
+    actions.push({ label: 'Unsend for everyone', icon: 'send', danger: true, run: safe(() => unsend(to, m)) });
+  moOpen(actions);
+}
+// Hold a message for the options sheet, drag it toward the middle of the screen to reply
+function gesture(box, m) {
+  const dir = m.out ? -1 : 1, LIMIT = 84, ARM = 60;
+  let p = null, timer, swiping = false, held = false, armed = false, x = 0, ic = null, mute = false;
+  const stop = () => clearTimeout(timer);
+  const done = (reply) => {
+    stop();
+    if (swiping) {
+      box.animate([{ transform: `translateX(${x}px)` }, { transform: 'translateX(0)' }], { duration: 340, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+      box.style.transform = '';
+      const g = ic; ic = null;
+      g?.animate([{ opacity: g.style.opacity, transform: g.style.transform }, { opacity: 0, transform: 'scale(.4)' }], { duration: 160, fill: 'forwards' }).finished.then(() => g.remove(), () => g.remove());
+      if (reply) setReply(m);
+    }
+    if (swiping || held) { mute = true; setTimeout(() => (mute = false), 60); }
+    p = null; swiping = held = armed = false; x = 0;
+  };
+  box.addEventListener('pointerdown', (e) => {
+    if (e.button > 0 || p) return;
+    p = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    timer = setTimeout(() => {
+      held = true;
+      box.animate?.([{ scale: 1 }, { scale: .95 }, { scale: 1 }], { duration: 260, easing: 'ease-out' });
+      openMenu(m);
+    }, 420);
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (!p || e.pointerId !== p.id || held) return;
+    const dx = (e.clientX - p.x) * dir, dy = e.clientY - p.y;
+    if (!swiping) {
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) stop(); // finger moved, so not a long press
+      if (m.unsent || chats[open]?.mode || dx < 12 || dx < Math.abs(dy) * 1.5) return;
+      swiping = true;
+      box.setPointerCapture(e.pointerId);
+      ic = document.createElement('i');
+      ic.className = 'mo-swipe-ic ' + (m.out ? 'r' : 'l');
+      ic.innerHTML = moSvg('reply');
+      ic.style.top = box.offsetTop + box.offsetHeight / 2 - 19 + 'px';
+      box.parentNode.append(ic);
+    }
+    x = dir * LIMIT * Math.tanh(Math.max(0, dx) / LIMIT) * dir; // rubber band, always positive here
+    box.style.transform = `translateX(${dir * x}px)`;
+    const k = Math.min(1, x / 46);
+    ic.style.opacity = k; ic.style.transform = `scale(${.4 + .6 * k})`;
+    const now = dx >= ARM;
+    if (now !== armed) {
+      armed = now; ic.classList.toggle('armed', armed);
+      if (armed) { navigator.vibrate?.(14); ic.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 220 }); }
+    }
+  });
+  const upX = () => { x = dir * x; }; // keep the real signed offset for the spring back
+  box.addEventListener('pointerup', (e) => { if (p && e.pointerId === p.id) { upX(); done(armed); } });
+  box.addEventListener('pointercancel', (e) => { if (p && e.pointerId === p.id) { upX(); done(false); } });
+  box.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!held && !swiping) { stop(); held = true; openMenu(m); } });
+  box.addEventListener('click', (e) => { if (mute) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 }
 function setReply(m) { replyTo = { q: snippet(m), mine: !!m.out }; drawReply(); $('text').focus(); }
 function clearReply() { replyTo = null; drawReply(); }
