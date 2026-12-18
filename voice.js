@@ -22,11 +22,16 @@ const WORKLET = `registerProcessor('mic', class extends AudioWorkletProcessor {
 });`;
 
 const CSS = `
-#call{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom));background:var(--bg)}
-#callTop{display:flex;gap:10px;align-items:center;font-weight:700}
+#call{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom));color:#fff;background:linear-gradient(180deg,#0a0620,#140a36 55%,#0b0622)}
+#callTop{display:flex;gap:14px;align-items:center}
+#callTop #callMin{flex:none;width:52px;height:52px;padding:0;display:grid;place-items:center;border-radius:16px;color:#c9a2ff;background:#2a1a5a59;border:1.5px solid #6b44c2}
+#callName{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:500}
+#callName svg{width:26px;height:26px;color:#b46dff;filter:drop-shadow(0 0 6px #b46dff99)}
+#callTop svg,#callBar svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#callTop #callMin svg{width:26px;height:26px}
 #call button{width:auto;margin:0}
 #tiles{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
-.tile{position:relative;display:grid;place-items:center;min-width:0;border-radius:14px;border:3px solid transparent;background:var(--soft)}
+.tile{position:relative;display:grid;place-items:center;min-width:0;border-radius:14px;border:3px solid transparent;background:#1d1540}
 #tiles[data-n="1"] .tile{flex:none;margin:auto;width:min(100%,70vh);aspect-ratio:1}
 #tiles[data-n="2"] .tile{flex:1 1 0;min-height:150px}
 #tiles[data-n="3"]{display:grid;grid-template-columns:1fr 1fr;align-content:start}
@@ -34,10 +39,13 @@ const CSS = `
 .tile.talking{border-color:#23a55a}
 .tile .av{width:88px;height:88px;font-size:34px}
 .tile span{position:absolute;bottom:8px;padding:6px 14px;border-radius:10px;background:#0009;color:#fff;font-weight:600;font-size:14px}
-#callBar{display:flex;justify-content:space-around;background:#26272b;border-radius:20px;padding:12px}
-#callBar button{min-width:64px;height:56px;background:#3a3b40;color:#fff;font-size:22px}
-#callBar button.off{background:#4a2a30;color:#f23f43}
-#callBar #hang{background:#d22d39}
+#callBar{display:flex;gap:12px;padding:14px;border-radius:30px;background:linear-gradient(160deg,#1c1040,#110a2e);border:1.5px solid #6b44c2}
+#callBar button{position:relative;flex:1;min-width:0;height:76px;padding:0;display:grid;place-items:center;border-radius:20px;color:#c9a2ff;background:#2a1a5a59;border:1.5px solid #6b44c2}
+#callBar button svg{width:32px;height:32px}
+#callBar #micBtn{color:#fff;background:linear-gradient(160deg,#8b4ff0,#4f2aa8);border-color:#b48cff;box-shadow:0 0 18px #8b4ff055}
+#callBar button.off{color:#ff7b93;background:#3d1424;border-color:#ff5a7a;box-shadow:none}
+#callBar button.off::after{content:"";position:absolute;width:40px;height:3px;border-radius:2px;background:currentColor;transform:rotate(-45deg)}
+#callBar #hang{color:#fff;background:linear-gradient(160deg,#ff3d7a,#c4194f);border-color:#ff8aae;box-shadow:0 0 22px #ff2d6f66}
 #callPill{position:fixed;left:50%;transform:translateX(-50%);top:calc(60px + env(safe-area-inset-top));z-index:11;width:auto;background:#23a55a;color:#fff;font-size:14px;padding:8px 14px}
 `;
 
@@ -47,13 +55,13 @@ export function createVoice({ name, avatar, blocked, log, members = () => [], in
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const html = (s) => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstChild; };
   const screen = html(`<div id="call" hidden>
-    <div id="callTop"><button id="callMin" type="button" aria-label="Minimise call">⌄</button><div>🔊 Voice channel</div></div>
+    <div id="callTop"><button id="callMin" type="button" aria-label="Minimise call"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><div id="callName"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>Voice Channel</span></div></div>
     <div id="tiles"></div>
     <div id="callBar">
-      <button id="micBtn" type="button" aria-label="Mute microphone">🎙️</button>
-      <button id="deafBtn" type="button" aria-label="Turn sound off">🎧</button>
-      <button id="addBtn" type="button" aria-label="Add member">👤＋</button>
-      <button id="hang" type="button" aria-label="Leave call">📞</button>
+      <button id="micBtn" type="button" aria-label="Mute microphone"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+      <button id="deafBtn" type="button" aria-label="Turn sound off"><svg viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0116 0v3"/><rect x="3" y="14" width="4" height="7" rx="2" fill="currentColor"/><rect x="17" y="14" width="4" height="7" rx="2" fill="currentColor"/></svg></button>
+      <button id="addBtn" type="button" aria-label="Add member"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4" fill="currentColor"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6z" fill="currentColor"/><path d="M19 8v6M16 11h6"/></svg></button>
+      <button id="hang" type="button" aria-label="Leave call"><svg viewBox="0 0 24 24"><path transform="rotate(135 12 12)" fill="currentColor" d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A15 15 0 014 5a1 1 0 011-1z"/></svg></button>
     </div></div>`);
   const pill = html('<button id="callPill" type="button" hidden></button>');
   document.body.append(screen, pill);
