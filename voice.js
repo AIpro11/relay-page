@@ -38,6 +38,8 @@ const CSS = `
 #tiles[data-n="3"] .tile{aspect-ratio:1}
 .tile.talking{border-color:#23a55a}
 .tile .av{width:88px;height:88px;font-size:34px}
+.tile span{display:flex;align-items:center;gap:8px}
+.tile .mutedmic{flex:none;width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
 .tile span{position:absolute;bottom:8px;padding:6px 14px;border-radius:10px;background:#0009;color:#fff;font-weight:600;font-size:14px}
 #callBar{display:flex;gap:12px;padding:14px;border-radius:30px;background:linear-gradient(160deg,#1c1040,#110a2e);border:1.5px solid #6b44c2}
 #callBar button{position:relative;flex:1;min-width:0;height:76px;padding:0;display:grid;place-items:center;border-radius:20px;color:#c9a2ff;background:#2a1a5a59;border:1.5px solid #6b44c2}
@@ -48,6 +50,9 @@ const CSS = `
 #callBar #hang{color:#fff;background:linear-gradient(160deg,#ff3d7a,#c4194f);border-color:#ff8aae;box-shadow:0 0 22px #ff2d6f66}
 #callPill{position:fixed;left:50%;transform:translateX(-50%);top:calc(60px + env(safe-area-inset-top));z-index:11;width:auto;background:#23a55a;color:#fff;font-size:14px;padding:8px 14px}
 `;
+
+// Small microphone with a slash, shown in front of the name of someone who is muted
+const MUTED_MIC = '<svg class="mutedmic" viewBox="0 0 24 24" aria-label="Muted"><path d="M9 9v2a3 3 0 004.6 2.5M15 10.5V6a3 3 0 00-5.8-1.1M5.5 11a6.5 6.5 0 0010.6 5M18.5 11a6.500 6.500 0 01-.5 2.500M12 17.500V21M3.500 3.500l17 17"/></svg>';
 
 export function createVoice({ name, avatar, blocked, log, members = () => [], invite = async () => {} }) {
   let device, call = null, room = [], minimised = false, ringing = null; // ringing = who is calling you
@@ -91,7 +96,8 @@ export function createVoice({ name, avatar, blocked, log, members = () => [], in
       tile.dataset.id = id;
       avatar(tile.firstChild, id);
       const muted = id === device.id ? call.muted : call.peers.get(id).muted;
-      tile.lastChild.textContent = (muted ? '🔇 ' : '') + (id === device.id ? 'You' : name(id));
+      const label = tile.lastChild;
+      label.replaceChildren(...(muted ? [html(MUTED_MIC)] : []), id === device.id ? 'You' : name(id));
       return tile;
     }));
   }
