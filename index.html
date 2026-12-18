@@ -297,9 +297,10 @@ import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=2';
 import { createVoice } from './voice.js?v=6';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createProfile } from './profile.js?v=1';
+import { createProfile } from './profile.js?v=2';
+import { richText, unbold } from './rich.js?v=1';
 const REPLY = '\u0001reply:';
-const preview = (t) => parseGifMessage(t) ? '🖼️ GIF' : t;
+const preview = (t) => parseGifMessage(t) ? '🖼️ GIF' : unbold(t);
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
@@ -357,7 +358,7 @@ function drawStatus() {
   const friends = [...device.online].filter((id) => id !== device.id && !chats[id]?.mode && people.status?.[id]);
   $('stories').replaceChildren(
     card(device.id, 'My status', people.myStatus || 'Tap to set', setStatus),
-    ...friends.map((id) => card(id, nick(id), people.status[id], () => show(id))));
+    ...friends.map((id) => card(id, nick(id), people.status[id], () => profile.open(id))));
 }
 async function setStatus() {
   if (!vault) return log('Error: join first in Settings');
@@ -645,7 +646,9 @@ function bubble(m) {
     box.append(...quote(m), renderGif(gif, () => { $('msgs').scrollTop = $('msgs').scrollHeight; }), el('small', '', tick.trim()));
   } else {
     box = el('div', out);
-    box.append(...quote(m), document.createTextNode(m.text + tick));
+    box.append(...quote(m));
+    richText(box, m.text, { links: false }); // **bold** shows as bold
+    box.append(document.createTextNode(tick));
   }
   gesture(box, m);
   return box;
