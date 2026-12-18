@@ -7,7 +7,7 @@
 // createProfile(deps) → { open(id), sync(ids), republish(), forget(id) }
 //   deps.device()      current RelayClient        deps.people()   the saved people object
 //   deps.nick(id)      name to show               deps.urls       { id: picture url }
-//   deps.hue(id)       fallback avatar colour     deps.aes/b64/unb/sha   crypto helpers from index.html
+//   deps.hue(id)       fallback avatar colour    deps.tintOf(url)  average colour of a picture     deps.aes/b64/unb/sha   crypto helpers from index.html
 //   deps.friendData()  makes sure myKey exists    deps.save()     saves the encrypted local data
 //   deps.ready()       signed in and connected    deps.log(text)
 //   deps.setName(text) saves the display name     deps.setStatus()  opens the status editor
@@ -21,9 +21,8 @@ const CSS = `
 #prof,#pedit{position:fixed;inset:0;z-index:15;overflow-y:auto;color:#fff;background:#0a0720;font:16px system-ui;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
 #prof[hidden],#pedit[hidden]{display:none}
 .pf-ban{position:absolute;left:0;right:0;top:0;height:230px;z-index:0;
-  background:radial-gradient(circle at 78% 100%,#d4439f 0,#7c2fd0 28%,transparent 62%),
-  radial-gradient(2px 2px at 20% 30%,#fff9,transparent),radial-gradient(2px 2px at 62% 18%,#fff8,transparent),radial-gradient(1.5px 1.5px at 85% 40%,#fff8,transparent),radial-gradient(1.5px 1.5px at 40% 55%,#fff7,transparent),
-  linear-gradient(#150a38,#2c1466 55%,#0a0720)}
+  background-color:#3b1a7a;
+  background-image:radial-gradient(circle at 78% 100%,#ffffff40 0,transparent 60%),linear-gradient(#0000008c,#0000 55%)}
 .pf-ban::after{content:"";position:absolute;inset:auto 0 0 0;height:90px;background:linear-gradient(transparent,#0a0720)}
 #pedit .pf-ban{height:190px}
 .pf-top{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:calc(14px + env(safe-area-inset-top)) 14px 0}
@@ -119,7 +118,7 @@ export function createProfile(d) {
   const root = document.createElement('div');
   root.innerHTML = `
 <section id="prof" hidden>
-  <div class="pf-ban"></div>
+  <div class="pf-ban" id="pfBan"></div>
   <div class="pf-top"><button class="ic" id="pfX" type="button" aria-label="Close">${ICON.x}</button></div>
   <div class="pf-body">
     <div class="pf-head"><div class="pf-av" id="pfAv"><i id="pfDot"></i></div><button class="pf-bub" id="pfBub" type="button"></button></div>
@@ -130,7 +129,7 @@ export function createProfile(d) {
   </div>
 </section>
 <section id="pedit" hidden>
-  <div class="pf-ban"></div>
+  <div class="pf-ban" id="peBan"></div>
   <div class="pf-top"><button class="ic" id="peX" type="button" aria-label="Close">${ICON.x}</button><b>Profile</b><button class="pf-save" id="peSave" type="button">${ICON.check}<span>Save</span></button></div>
   <div class="pf-body edit">
     <div class="pf-mini"><div class="pf-av" id="peAv"></div><div><b id="peName"></b><small id="peSub"></small></div></div>
@@ -165,6 +164,17 @@ export function createProfile(d) {
     node.firstChild?.nodeType === 3 && node.firstChild.remove();
     if (!url) node.prepend(document.createTextNode([...d.nick(id)][0]?.toUpperCase() || '?'));
   };
+
+  // The banner takes the average colour of the profile picture (same tint as the call tiles)
+  async function banner(node, id) {
+    node.style.backgroundColor = '';
+    const url = d.urls[id];
+    if (!url) return; // no picture: the default purple from the CSS
+    try {
+      const c = await d.tintOf(url);
+      if (d.urls[id] === url && (node.id === 'peBan' || cur === id)) node.style.backgroundColor = c;
+    } catch {}
+  }
 
   /* ───────────── storage: pack → encrypt → relay ───────────── */
 
@@ -226,6 +236,7 @@ export function createProfile(d) {
     if (!dev || !id) return;
     const own = id === dev.id, info = mem[id];
     paint($('pfAv'), id);
+    banner($('pfBan'), id);
     $('pfDot').hidden = !(own || dev.online.has(id));
     const status = own ? p.myStatus : p.status?.[id];
     $('pfBub').hidden = !status && !own;
@@ -258,6 +269,7 @@ export function createProfile(d) {
   function edit() {
     const dev = d.device(), p = d.people(), info = mem[dev.id];
     paint($('peAv'), dev.id);
+    banner($('peBan'), dev.id);
     $('peName').textContent = p.mine || dev.id;
     $('peSub').textContent = '@' + dev.id + (info?.pron ? ' • ' + info.pron : '');
     $('peDn').value = p.mine || '';

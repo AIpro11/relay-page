@@ -459,7 +459,7 @@ $('pfp').onchange = async () => {
   $('pfp').value = '';
 };
 const profile = createProfile({
-  device: () => device, people: () => people, nick, urls, hue, aes, b64, unb, sha, friendData, save, log,
+  device: () => device, people: () => people, nick, urls, hue, tintOf, aes, b64, unb, sha, friendData, save, log,
   ready: () => !!vault && device?.ws?.readyState === 1,
   setName: setMyName, setStatus, message: show,
 });
@@ -741,7 +741,7 @@ const make = () => {
 const on = (id, fn) => $(id).onclick = async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); } };
 // Call tile colour follows the profile picture: the average of its pixels, worked out once per picture
 const tints = new Map();
-async function tint(tile, url) {
+function tintOf(url) {
   if (!tints.has(url)) tints.set(url, (async () => {
     const img = Object.assign(new Image(), { src: url });
     await img.decode();
@@ -751,8 +751,9 @@ async function tint(tile, url) {
     for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) sum[j] += d[i + j];
     return `rgb(${sum.map((v) => Math.round(v / 256)).join(' ')})`;
   })());
-  try { tile.style.backgroundColor = await tints.get(url); } catch {}
+  return tints.get(url);
 }
+async function tint(tile, url) { try { tile.style.backgroundColor = await tintOf(url); } catch {} }
 const voice = createVoice({
   name: (id) => nick(id),
   blocked: (id) => !!chats[id]?.mode,
