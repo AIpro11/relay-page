@@ -252,6 +252,7 @@ body.wall #replyBar #replyX{background:none!important;border:0!important;color:#
 <label class="card who"><i class="av" id="myAv"></i><span><input id="name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="your device name"><small>Account</small></span></label>
 <label class="card who" id="alias"><span><input id="dname" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="32" placeholder="Display name (friends see this)"><small>Username / Alias</small></span></label>
 <div class="lbl">Appearance</div>
+<button id="profBtn" type="button">My profile</button>
 <label class="filebtn"><span>Change profile picture</span><input id="pfp" type="file" accept="image/*" hidden></label>
 <label class="filebtn"><span>Upload background</span><input id="wallFile" type="file" accept="image/*" hidden></label>
 <button id="wallClear" type="button" hidden>Remove background</button>
@@ -296,6 +297,7 @@ import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=2';
 import { createVoice } from './voice.js?v=6';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
+import { createProfile } from './profile.js?v=1';
 const REPLY = '\u0001reply:';
 const preview = (t) => parseGifMessage(t) ? '🖼️ GIF' : t;
 const $ = (id) => document.getElementById(id);
@@ -390,6 +392,7 @@ async function gotKey_(from, body) {
   if (people.keys[from] !== k) {
     people.keys[from] = k;
     await device.store.del('pfp:' + from);
+    profile.forget(from);
     URL.revokeObjectURL(urls[from]); delete urls[from];
   }
   if (need) { delete people.sent[from]; delete people.toldStatus?.[from]; }
@@ -423,6 +426,7 @@ function syncPfps() {
       }
       drawList();
     }
+    await profile.sync(ids);
   })().catch((e) => log('Picture sync: ' + e.message)).finally(() => { syncing = null; });
 }
 async function publish(bytes) {
@@ -454,6 +458,12 @@ $('pfp').onchange = async () => {
   } catch (e) { log('Error: ' + e.message); }
   $('pfp').value = '';
 };
+const profile = createProfile({
+  device: () => device, people: () => people, nick, urls, hue, aes, b64, unb, sha, friendData, save, log,
+  ready: () => !!vault && device?.ws?.readyState === 1,
+  setName: setMyName, setStatus, message: show,
+});
+$('profBtn').onclick = () => device ? profile.open(device.id) : log('Error: join first');
 // After blocking or ignoring someone, change the key so they cannot open future pictures
 async function rotateKey(id) {
   friendData();
@@ -466,6 +476,7 @@ async function rotateKey(id) {
   people.myKey = newKey();
   try { if (bytes) await publish(bytes); } catch (e) { people.myKey = previous; throw e; }
   await save();
+  await profile.republish(); // the bio is encrypted again under the new key
   Object.keys(people.friends).forEach(shareKey);
 }
 setInterval(() => device?.ws?.readyState === 1 && vault && syncPfps(), 5 * 60000);
@@ -494,6 +505,7 @@ function drawPeer() {
   $('voice2').style.opacity = off ? 0.35 : 1;
   const av = el('div', 'av', urls[open] ? '' : [...nick(open)][0].toUpperCase()), who = el('div', 'mid');
   av.style.background = urls[open] ? `center/cover url("${urls[open]}")` : `hsl(${hue(open)} 65% 50%)`;
+  const peerId = open; av.onclick = (e) => { e.stopPropagation(); profile.open(peerId); };
   who.append(el('div', '', nick(open)), ...(people.nick[open] ? [el('div', 'sub', open)] : []));
   $('peer').replaceChildren(av, who);
 }
@@ -844,6 +856,10 @@ setInterval(prune, 3600000);
 document.addEventListener('visibilitychange', () => document.hidden || prune());
 
 on('join', join);
+async function setMyName(v) { // used by the profile editor
+  people.mine = v.trim().slice(0, 32); $('dname').value = people.mine;
+  await save(); tellAll();
+}
 $('dname').onchange = async () => {
   if (!vault) { $('dname').value = ''; return log('Error: join first, then set your display name'); }
   people.mine = $('dname').value.trim().slice(0, 32);
