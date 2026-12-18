@@ -11,6 +11,7 @@
 //   deps.friendData()  makes sure myKey exists    deps.save()     saves the encrypted local data
 //   deps.ready()       signed in and connected    deps.log(text)
 //   deps.setName(text) saves the display name     deps.setStatus()  opens the status editor
+//   deps.setPicture(file)  resizes, encrypts and uploads a new profile picture
 //   deps.message(id)   opens the chat with id
 
 import { richText } from './rich.js?v=1';
@@ -41,6 +42,9 @@ const CSS = `
 .pf-av{position:relative;flex:none;width:96px;height:96px;border-radius:50%;border:3px solid #0a0720;background-size:cover;background-position:center;display:grid;place-items:center;font-size:40px;font-weight:700}
 .pf-av i{position:absolute;right:2px;bottom:2px;width:22px;height:22px;border-radius:50%;background:#23a55a;border:4px solid #0a0720}
 .pf-av i[hidden]{display:none}
+.pf-av.own{cursor:pointer}
+.pf-cam{position:absolute;right:-2px;bottom:-2px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#5b36c8;border:3px solid #0a0720}
+.pf-cam svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pf-bub{margin-top:14px;flex:1;min-width:0;padding:12px 16px;border-radius:22px;background:#2a1a5acc;border:1.5px solid #9a6bff;font-size:17px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden;text-align:left;color:#fff}
 .pf-bub[hidden]{display:none}
 .pf-name{margin:16px 0 4px;font-size:30px;font-weight:700;overflow-wrap:anywhere}
@@ -71,6 +75,7 @@ const ICON = {
   pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>',
   chat: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>',
   info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+  cam: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 100-8 4 4 0 000 8z"/></svg>',
   user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
   male: '<svg viewBox="0 0 24 24"><circle cx="10" cy="14" r="5"/><path d="M14 10l6-6M15 4h5v5"/></svg>',
   doc: '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg>',
@@ -117,6 +122,7 @@ export function createProfile(d) {
     <div class="pf-head"><div class="pf-av" id="pfAv"><i id="pfDot"></i></div><button class="pf-bub" id="pfBub" type="button"></button></div>
     <div class="pf-name" id="pfName"></div>
     <div class="pf-sub" id="pfSub"></div>
+    <div class="pf-err" id="pfErr"></div>
     <button class="pf-main" id="pfMain" type="button"></button>
     <div class="pf-card"><div class="ct">${ICON.info}<span>Bio</span></div><div class="pf-bio" id="pfBio"></div></div>
   </div>
@@ -125,7 +131,7 @@ export function createProfile(d) {
   <div class="pf-ban" id="peBan"></div>
   <div class="pf-top"><button class="ic" id="peX" type="button" aria-label="Close">${ICON.x}</button><b>Profile</b><button class="pf-save" id="peSave" type="button">${ICON.check}<span>Save</span></button></div>
   <div class="pf-body edit">
-    <div class="pf-mini"><div class="pf-av" id="peAv"></div><div><b id="peName"></b><small id="peSub"></small></div></div>
+    <div class="pf-mini"><div class="pf-av own" id="peAv"><span class="pf-cam">${ICON.cam}</span></div><div><b id="peName"></b><small id="peSub"></small></div></div>
     <div class="pf-card"><div class="ct">${ICON.user}<span>Display Name</span></div>
       <div class="pf-wrap"><input class="pf-field" id="peDn" maxlength="${MAX_NAME}" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="x" id="peClr" type="button" aria-label="Clear name">${ICON.x.replace('<svg', '<svg width="16" height="16"')}</button></div></div>
     <div class="pf-card"><div class="ct">${ICON.male}<span>Pronouns</span></div>
@@ -137,6 +143,8 @@ export function createProfile(d) {
   </div>
 </section>`;
   document.body.append(...root.children);
+  const picker = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', hidden: true });
+  document.body.append(picker);
   const $ = (id) => document.getElementById(id);
 
   const mem = {}; // id → { pron, bio } once decrypted
@@ -149,7 +157,8 @@ export function createProfile(d) {
     const url = d.urls[id];
     node.style.background = url ? `center/cover url("${url}")` : `hsl(${d.hue(id)} 65% 50%)`;
     node.firstChild?.nodeType === 3 && node.firstChild.remove();
-    if (!url) node.prepend(document.createTextNode([...d.nick(id)][0]?.toUpperCase() || '?'));
+    const label = id === myId() ? (d.people().mine || id) : d.nick(id);
+    if (!url) node.prepend(document.createTextNode([...label][0]?.toUpperCase() || '?'));
   };
 
   // The banner takes the average colour of the profile picture (same tint as the call tiles)
@@ -224,6 +233,8 @@ export function createProfile(d) {
     const own = id === dev.id, info = mem[id];
     paint($('pfAv'), id);
     banner($('pfBan'), id);
+    $('pfAv').classList.toggle('own', own);
+    $('pfAv').onclick = own ? () => picker.click() : null;
     $('pfDot').hidden = !(own || dev.online.has(id));
     const status = own ? p.myStatus : p.status?.[id];
     $('pfBub').hidden = !status && !own;
@@ -271,6 +282,23 @@ export function createProfile(d) {
   $('peBio').oninput = count;
   $('peClr').onclick = () => { $('peDn').value = ''; $('peDn').focus(); };
   $('peX').onclick = () => { $('pedit').hidden = true; };
+  $('peAv').onclick = () => picker.click();
+
+  // Tapping your own picture opens the gallery straight away
+  picker.onchange = async () => {
+    const file = picker.files[0];
+    picker.value = '';
+    if (!file) return;
+    $('pfErr').textContent = $('peErr').textContent = '';
+    try {
+      await d.setPicture(file);
+      const me = myId();
+      if (!$('prof').hidden) draw();
+      if (!$('pedit').hidden) { paint($('peAv'), me); banner($('peBan'), me); }
+    } catch (e) {
+      $('pfErr').textContent = $('peErr').textContent = 'Could not update the picture: ' + e.message;
+    }
+  };
   $('peDn').oninput = () => { $('peName').textContent = $('peDn').value.trim() || d.device().id; };
   $('pePron').oninput = () => { const t = pron($('pePron').value); $('peSub').textContent = '@' + d.device().id + (t ? ' • ' + t : ''); };
 
