@@ -14,7 +14,7 @@
 //   deps.setPicture(file)  resizes, encrypts and uploads a new profile picture
 //   deps.message(id)   opens the chat with id
 
-import { richText } from './rich.js?v=1';
+import { richText, emojiText } from './rich.js?v=3';
 
 const MAX_BIO = 500;
 const MAX_NAME = 32;
@@ -82,7 +82,9 @@ const ICON = {
 };
 
 // Only plain text: control and invisible formatting characters are dropped, line breaks stay
-const tidy = (t, max) => String(t ?? '').replace(/[\p{Cc}\p{Cf}]/gu, (c) => (c === '\n' ? c : '')).slice(0, max);
+const cut = (t, n) => [...t].slice(0, n).join(''); // by character, so an emoji is never split
+const initial = (t) => (Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(String(t))][0]?.segment : [...String(t)][0] || '?').toUpperCase();
+const tidy = (t, max) => cut(String(t ?? '').replace(/[\p{Cc}\p{Cf}]/gu, (c) => (c === '\n' ? c : '')), max);
 
 // **bold** and links, as DOM nodes only (rich.js)
 function fill(node, text, links = true) {
@@ -156,9 +158,9 @@ export function createProfile(d) {
   const paint = (node, id) => {
     const url = d.urls[id];
     node.style.background = url ? `center/cover url("${url}")` : `hsl(${d.hue(id)} 65% 50%)`;
-    node.firstChild?.nodeType === 3 && node.firstChild.remove();
+    node.querySelector(':scope > .ini')?.remove();
     const label = id === myId() ? (d.people().mine || id) : d.nick(id);
-    if (!url) node.prepend(document.createTextNode([...label][0]?.toUpperCase() || '?'));
+    if (!url) { const ini = document.createElement('span'); ini.className = 'ini'; emojiText(ini, initial(label) || '?'); node.prepend(ini); }
   };
 
   // The banner takes the average colour of the profile picture (same tint as the call tiles)
@@ -242,8 +244,8 @@ export function createProfile(d) {
     $('pfBub').style.opacity = status ? 1 : 0.6;
     $('pfBub').onclick = own ? () => d.setStatus() : null;
     $('pfBub').style.pointerEvents = own ? 'auto' : 'none';
-    $('pfName').textContent = own ? (p.mine || id) : d.nick(id);
-    $('pfSub').textContent = '@' + id + (info?.pron ? ' • ' + info.pron : '');
+    emojiText($('pfName'), own ? (p.mine || id) : d.nick(id));
+    emojiText($('pfSub'), '@' + id + (info?.pron ? ' • ' + info.pron : ''));
     $('pfMain').innerHTML = own ? ICON.pen + '<span>Edit Profile</span>' : ICON.chat + '<span>Message</span>';
     $('pfMain').onclick = own ? edit : () => { close(); d.message(id); };
     const bio = $('pfBio');
@@ -268,8 +270,8 @@ export function createProfile(d) {
     const dev = d.device(), p = d.people(), info = mem[dev.id];
     paint($('peAv'), dev.id);
     banner($('peBan'), dev.id);
-    $('peName').textContent = p.mine || dev.id;
-    $('peSub').textContent = '@' + dev.id + (info?.pron ? ' • ' + info.pron : '');
+    emojiText($('peName'), p.mine || dev.id);
+    emojiText($('peSub'), '@' + dev.id + (info?.pron ? ' • ' + info.pron : ''));
     $('peDn').value = p.mine || '';
     $('pePron').value = info?.pron || '';
     $('peBio').value = info?.bio || '';
@@ -299,8 +301,8 @@ export function createProfile(d) {
       $('pfErr').textContent = $('peErr').textContent = 'Could not update the picture: ' + e.message;
     }
   };
-  $('peDn').oninput = () => { $('peName').textContent = $('peDn').value.trim() || d.device().id; };
-  $('pePron').oninput = () => { const t = pron($('pePron').value); $('peSub').textContent = '@' + d.device().id + (t ? ' • ' + t : ''); };
+  $('peDn').oninput = () => emojiText($('peName'), $('peDn').value.trim() || d.device().id);
+  $('pePron').oninput = () => { const t = pron($('pePron').value); emojiText($('peSub'), '@' + d.device().id + (t ? ' • ' + t : '')); };
 
   $('peSave').onclick = async () => {
     const btn = $('peSave'), err = $('peErr');
@@ -310,7 +312,7 @@ export function createProfile(d) {
       btn.disabled = true;
       const data = { pron: pron($('pePron').value), bio: tidy($('peBio').value, MAX_BIO).trim() };
       await publish(data);
-      const name = $('peDn').value.trim().slice(0, MAX_NAME);
+      const name = cut($('peDn').value.trim(), MAX_NAME);
       if (name !== (d.people().mine || '')) await d.setName(name);
       d.log('Profile saved');
       $('pedit').hidden = true;

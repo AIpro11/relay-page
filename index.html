@@ -11,7 +11,8 @@
 :root{color-scheme:light dark;--bg:#fbfbfc;--soft:#ecedf0;--fg:#4e5058;--me:#5865f2}
 @media(prefers-color-scheme:dark){:root{--bg:#000000;--soft:#24262c;--fg:#dbdee1}}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0 auto;max-width:560px;height:100dvh;background:var(--bg);color:var(--fg);font:16px system-ui}
+img.emoji{height:1.2em;width:1.2em;vertical-align:-.2em;margin:0 .05em}
+body{margin:0 auto;max-width:560px;height:100dvh;background:var(--bg);color:var(--fg);font:16px system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif}
 section{height:100%;display:flex;flex-direction:column}
 header{display:flex;gap:10px;align-items:center;padding:12px;font-weight:700}
 header span{flex:1}
@@ -293,12 +294,15 @@ import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=2';
 import { createVoice } from './voice.js?v=9';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createProfile } from './profile.js?v=4';
-import { richText, unbold } from './rich.js?v=1';
+import { createProfile } from './profile.js?v=5';
+import { richText, unbold, emojiText } from './rich.js?v=3';
 const REPLY = '\u0001reply:';
 const preview = (t) => parseGifMessage(t) ? '🖼️ GIF' : unbold(t);
 const $ = (id) => document.getElementById(id);
-const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+const cut = (s, n) => [...s].slice(0, n).join(''); // slice by character so emoji are never split
+const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.className = cls; emojiText(e, text); return e; };
+// first visible character (a whole emoji, flag or family counts as one)
+const initial = (s) => (Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(String(s))][0]?.segment : [...String(s)][0] || '?').toUpperCase();
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const log = (s) => { $('log').prepend(el('div', '', s)); $('banner').textContent = s; };
 const RELAY_URL = 'wss://private-relay.arjitnandi6.workers.dev';
@@ -329,7 +333,7 @@ const tellAll = () => device?.online.forEach(tell);
 
 // ── Status: short text sent end-to-end to friends, shown only while the sender is online ──
 const STATUS = '\u0001status:';
-const clean = (t) => t.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim().slice(0, 60);
+const clean = (t) => cut(t.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim(), 60);
 async function shareStatus(id) {
   if (!vault || !people.friends?.[id] || chats[id]?.mode || !device.online.has(id)) return;
   const mine = people.myStatus || '', before = (people.toldStatus ??= {})[id];
@@ -340,7 +344,7 @@ async function shareStatus(id) {
 }
 function card(id, title, text, onclick) {
   const b = el('button', '');
-  const av = el('div', 'av' + (device?.online.has(id) ? ' on' : ''), [...title][0].toUpperCase());
+  const av = el('div', 'av' + (device?.online.has(id) ? ' on' : ''), initial(title));
   av.style.background = urls[id] ? `center/cover url("${urls[id]}")` : `hsl(${hue(id)} 65% 50%)`;
   if (urls[id]) av.textContent = '';
   const mid = el('div', 'mid');
@@ -498,7 +502,7 @@ function drawPeer() {
   const off = !device?.online.has(open); // no calling someone who is offline
   $('voice2').disabled = off;
   $('voice2').style.opacity = off ? 0.35 : 1;
-  const av = el('div', 'av', urls[open] ? '' : [...nick(open)][0].toUpperCase()), who = el('div', 'mid');
+  const av = el('div', 'av', urls[open] ? '' : initial(nick(open))), who = el('div', 'mid');
   av.style.background = urls[open] ? `center/cover url("${urls[open]}")` : `hsl(${hue(open)} 65% 50%)`;
   const peerId = open; av.onclick = (e) => { e.stopPropagation(); profile.open(peerId); };
   who.append(el('div', '', nick(open)), ...(people.nick[open] ? [el('div', 'sub', open)] : []));
@@ -516,7 +520,7 @@ function drawList() {
   $('chats').replaceChildren(...[...ids].sort((a, b) => (last(b)?.t || 0) - (last(a)?.t || 0)).map((id) => {
     const mode = chats[id]?.mode;
     const row = el('button', 'row' + (chats[id]?.unread ? ' unread' : '') + (mode ? ' muted' : ''));
-    const av = el('div', 'av' + (device?.online.has(id) ? ' on' : ''), [...nick(id)][0].toUpperCase());
+    const av = el('div', 'av' + (device?.online.has(id) ? ' on' : ''), initial(nick(id)));
     av.style.background = `hsl(${hue(id)} 65% 50%)`;
     if (urls[id]) { av.textContent = ''; av.style.background = `center/cover url("${urls[id]}")`; }
     const m = last(id), mid = el('div', 'mid');
@@ -532,7 +536,7 @@ function drawList() {
 function drawComposer() {
   const mode = chats[open]?.mode;
   $('composer').hidden = !!mode; $('ro').hidden = !mode;
-  if (mode) $('ro').textContent = (mode === 'blocked' ? '🚫 You blocked ' : '🔇 You ignored ') + label(open) + ' · read only';
+  if (mode) emojiText($('ro'), (mode === 'blocked' ? '🚫 You blocked ' : '🔇 You ignored ') + label(open) + ' · read only');
   if (mode) replyTo = null;
   drawReply();
   syncGif();
@@ -549,7 +553,7 @@ function holdMenu(node, id, tap) {
 function menu(id) {
   if (!id) return;
   const mode = chats[id]?.mode;
-  const av = el('div', 'av', urls[id] ? '' : [...nick(id)][0].toUpperCase()), who = el('div', '');
+  const av = el('div', 'av', urls[id] ? '' : initial(nick(id))), who = el('div', '');
   av.style.background = urls[id] ? `center/cover url("${urls[id]}")` : `hsl(${hue(id)} 65% 50%)`;
   who.append(el('b', '', nick(id)), document.createTextNode(` (@${id})`));
   $('sheetTitle').replaceChildren(av, who);
@@ -723,7 +727,7 @@ const make = () => {
         return r && add(m.from, r.text, false, undefined, { id: m.mid, reply: r.reply });
       }
       if (!m.text.startsWith(NAME)) return add(m.from, m.text, false, undefined, { id: m.mid });
-      const name = m.text.slice(NAME.length).replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 32);
+      const name = cut(m.text.slice(NAME.length).replace(/[\p{Cc}\p{Cf}]/gu, '').trim(), 32);
       if (name) people.nick[m.from] = name; else delete people.nick[m.from];
       drawList(); if (open === m.from) { drawPeer(); drawComposer(); }
       return save();
@@ -764,7 +768,7 @@ const voice = createVoice({
     add(id, text, true, mid, { id: mid });
   },
   avatar: (node, id) => {
-    node.textContent = urls[id] ? '' : [...nick(id)][0].toUpperCase();
+    emojiText(node, urls[id] ? '' : initial(nick(id)));
     node.style.background = urls[id] ? `center/cover url("${urls[id]}")` : `hsl(${hue(id)} 65% 50%)`;
     node.parentNode.style.backgroundColor = `hsl(${hue(id)} 25% 55%)`;
     if (urls[id]) tint(node.parentNode, urls[id]);
@@ -854,7 +858,7 @@ document.addEventListener('visibilitychange', () => document.hidden || prune());
 
 on('join', join);
 async function setMyName(v) { // used by the profile editor
-  people.mine = v.trim().slice(0, 32);
+  people.mine = cut(v.trim(), 32);
   await save(); tellAll();
 }
 const b64url = (k) => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -1049,12 +1053,12 @@ $('wallClear').onclick = () => {
 
 // ── Long-press menu: Reply, Copy, Delete for me, Unsend for everyone ──
 const UNSEND_WINDOW = 6 * 3600000; // the Worker forgets message ids after 6 hours
-const snippet = (m) => (parseGifMessage(m.text) ? '🖼️ GIF' : m.text).replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim().slice(0, 100);
+const snippet = (m) => cut((parseGifMessage(m.text) ? '🖼️ GIF' : m.text).replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim(), 100);
 const parseReply = (t) => {
   try {
     const r = JSON.parse(t.slice(REPLY.length));
     if (typeof r.x !== 'string' || typeof r.q !== 'string') return null;
-    return { text: r.x, reply: { q: r.q.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim().slice(0, 100), mine: !r.o } };
+    return { text: r.x, reply: { q: cut(r.q.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim(), 100), mine: !r.o } };
   } catch { return null; }
 };
 const safe = (fn) => async () => { try { await fn(); } catch (e) { log('Error: ' + e.message); ask(e.message); } };
@@ -1189,8 +1193,8 @@ function clearReply() { replyTo = null; drawReply(); }
 function drawReply() {
   $('replyBar').hidden = !replyTo;
   if (!replyTo) return;
-  $('replyWho').textContent = replyTo.mine ? 'You' : nick(open);
-  $('replyText').textContent = replyTo.q;
+  emojiText($('replyWho'), replyTo.mine ? 'You' : nick(open));
+  emojiText($('replyText'), replyTo.q);
 }
 $('replyX').onclick = clearReply;
 async function copyText(m) {
