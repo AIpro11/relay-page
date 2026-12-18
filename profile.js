@@ -45,12 +45,12 @@ const CSS = `
 .pf-av.own{cursor:pointer}
 .pf-cam{position:absolute;right:-2px;bottom:-2px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#5b36c8;border:3px solid #0a0720}
 .pf-cam svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.pf-bw{position:relative;margin-top:14px;flex:1;min-width:0}
+.pf-bw{position:relative;margin-top:42px;flex:1;min-width:0;filter:drop-shadow(0 0 .5px #b194ff) drop-shadow(0 0 .5px #b194ff) drop-shadow(0 5px 9px #0008)}
 .pf-bw[hidden]{display:none}
-.pf-bw::before,.pf-bw::after{content:"";position:absolute;border-radius:50%;background:#2a1a5a;border:1.5px solid #9a6bff;pointer-events:none}
-.pf-bw::before{width:15px;height:15px;left:-9px;top:-8px}
-.pf-bw::after{width:9px;height:9px;left:-19px;top:4px}
-.pf-bub{display:block;width:100%;box-sizing:border-box;margin:0;padding:12px 16px;border-radius:22px;background:#2a1a5acc;border:1.5px solid #9a6bff;font-size:17px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden;text-align:left;color:#fff}
+.pf-bw::before,.pf-bw::after{content:"";position:absolute;border-radius:50%;background:#2b1a5e;pointer-events:none}
+.pf-bw::before{width:13px;height:13px;left:0;top:-17px}
+.pf-bw::after{width:24px;height:24px;left:16px;top:-15px}
+.pf-bub{display:block;width:100%;box-sizing:border-box;margin:0;padding:12px 20px;border-radius:24px;background:#2b1a5e;border:0;font-size:17px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden;text-align:left;color:#fff}
 .pf-bub[hidden]{display:none}
 .pf-name{margin:16px 0 4px;font-size:30px;font-weight:700;overflow-wrap:anywhere}
 .pf-sub{opacity:.75;font-size:18px;margin-bottom:16px;overflow-wrap:anywhere}
