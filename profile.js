@@ -31,7 +31,11 @@ const CSS = `
 .pf-top b{font-size:22px;font-weight:600;margin-left:12px;flex:1}
 .pf-top .ic{width:44px;height:44px;padding:0;margin:0;border-radius:50%;display:grid;place-items:center;color:#fff;background:#1a1240b3;border:1px solid #ffffff2e}
 .pf-top svg,.pf-card svg,.pf-main svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.pf-save{display:flex;align-items:center;gap:8px;padding:11px 22px;margin:0;border-radius:24px;color:#fff;font-size:17px;font-weight:600;background:linear-gradient(120deg,#5b36c8,#8b3fe0);border:1.5px solid #b48cff}
+.pf-top .ic{flex:none}
+#pedit .pf-top .ic{width:48px;height:48px;border-radius:14px}
+.pf-top .pf-save{flex:none;width:auto;height:48px;display:flex;align-items:center;gap:8px;padding:0 22px;margin:0;border-radius:24px;white-space:nowrap;color:#fff;font-size:18px;font-weight:600;background:linear-gradient(120deg,#5b36c8,#8b3fe0);border:1.5px solid #b48cff}
+.pf-top .pf-save svg{width:22px;height:22px}
+.pf-top .pf-save:disabled{opacity:.6}
 .pf-body{position:relative;z-index:1;padding:0 16px}
 .pf-head{display:flex;align-items:flex-start;gap:14px;margin-top:38px}
 .pf-av{position:relative;flex:none;width:96px;height:96px;border-radius:50%;border:3px solid #0a0720;background-size:cover;background-position:center;display:grid;place-items:center;font-size:40px;font-weight:700}
