@@ -4,7 +4,7 @@
 // key friends already hold for your profile picture, and stored on the relay as ciphertext
 // (relay-bio.js). Friends fetch it, check its hash and decrypt it on their own device.
 //
-// createProfile(deps) → { open(id), sync(ids), republish(), forget(id) }
+// createProfile(deps) → { open(id), sync(ids), republish(), forget(id), redraw() }
 //   deps.device()      current RelayClient        deps.people()   the saved people object
 //   deps.nick(id)      name to show               deps.urls       { id: picture url }
 //   deps.hue(id)       fallback avatar colour    deps.tintOf(url)  average colour of a picture     deps.aes/b64/unb/sha   crypto helpers from index.html
@@ -45,7 +45,12 @@ const CSS = `
 .pf-av.own{cursor:pointer}
 .pf-cam{position:absolute;right:-2px;bottom:-2px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#5b36c8;border:3px solid #0a0720}
 .pf-cam svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.pf-bub{margin-top:14px;flex:1;min-width:0;padding:12px 16px;border-radius:22px;background:#2a1a5acc;border:1.5px solid #9a6bff;font-size:17px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden;text-align:left;color:#fff}
+.pf-bw{position:relative;margin-top:14px;flex:1;min-width:0}
+.pf-bw[hidden]{display:none}
+.pf-bw::before,.pf-bw::after{content:"";position:absolute;border-radius:50%;background:#2a1a5a;border:1.5px solid #9a6bff;pointer-events:none}
+.pf-bw::before{width:15px;height:15px;left:-9px;top:-8px}
+.pf-bw::after{width:9px;height:9px;left:-19px;top:4px}
+.pf-bub{display:block;width:100%;box-sizing:border-box;margin:0;padding:12px 16px;border-radius:22px;background:#2a1a5acc;border:1.5px solid #9a6bff;font-size:17px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden;text-align:left;color:#fff}
 .pf-bub[hidden]{display:none}
 .pf-name{margin:16px 0 4px;font-size:30px;font-weight:700;overflow-wrap:anywhere}
 .pf-sub{opacity:.75;font-size:18px;margin-bottom:16px;overflow-wrap:anywhere}
@@ -121,7 +126,7 @@ export function createProfile(d) {
   <div class="pf-ban" id="pfBan"></div>
   <div class="pf-top"><button class="ic" id="pfX" type="button" aria-label="Close">${ICON.x}</button></div>
   <div class="pf-body">
-    <div class="pf-head"><div class="pf-av" id="pfAv"><i id="pfDot"></i></div><button class="pf-bub" id="pfBub" type="button"></button></div>
+    <div class="pf-head"><div class="pf-av" id="pfAv"><i id="pfDot"></i></div><div class="pf-bw" id="pfBw"><button class="pf-bub" id="pfBub" type="button"></button></div></div>
     <div class="pf-name" id="pfName"></div>
     <div class="pf-sub" id="pfSub"></div>
     <div class="pf-err" id="pfErr"></div>
@@ -239,7 +244,7 @@ export function createProfile(d) {
     $('pfAv').onclick = own ? () => picker.click() : null;
     $('pfDot').hidden = !(own || dev.online.has(id));
     const status = own ? p.myStatus : p.status?.[id];
-    $('pfBub').hidden = !status && !own;
+    $('pfBw').hidden = $('pfBub').hidden = !status && !own;
     fill($('pfBub'), status || 'Set a status', false);
     $('pfBub').style.opacity = status ? 1 : 0.6;
     $('pfBub').onclick = own ? () => d.setStatus() : null;
@@ -322,5 +327,6 @@ export function createProfile(d) {
     } finally { btn.disabled = false; }
   };
 
-  return { open, sync, republish, forget };
+  const redraw = () => { if (cur && !$('prof').hidden) draw(); };
+  return { open, sync, republish, forget, redraw };
 }

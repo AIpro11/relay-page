@@ -294,7 +294,7 @@ import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=2';
 import { createVoice } from './voice.js?v=9';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createProfile } from './profile.js?v=5';
+import { createProfile } from './profile.js?v=7';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 const REPLY = '\u0001reply:';
 const preview = (t) => parseGifMessage(t) ? '🖼️ GIF' : unbold(t);
@@ -359,10 +359,11 @@ function drawStatus() {
   $('stories').replaceChildren(
     card(device.id, 'My status', people.myStatus || 'Tap to set', setStatus),
     ...friends.map((id) => card(id, nick(id), people.status[id], () => profile.open(id))));
+  try { profile.redraw(); } catch {} // an open profile page shows the new status right away
 }
 async function setStatus() {
   if (!vault) return log('Error: join first in Settings');
-  const text = await ask('Your status (leave empty to clear)', true);
+  const text = await ask('Your status (leave empty to clear)', true, people.myStatus || '');
   if (text === null) return;
   people.myStatus = clean(text);
   drawStatus(); await save();
@@ -481,17 +482,17 @@ async function rotateKey(id) {
 setInterval(() => device?.ws?.readyState === 1 && vault && syncPfps(), 5 * 60000);
 
 // Resolves to true/false, or with input: the typed text/null
-function ask(text, input = false) {
+function ask(text, input = false, initial = '') {
   return new Promise((done) => {
     const field = $('dlgInput');
     const [, title, sub = ''] = text.match(/^(.*?)(?: \((.*)\))?$/s);
-    $('dlgText').textContent = title; $('dlgSub').textContent = sub; field.hidden = !input; field.value = '';
+    $('dlgText').textContent = title; $('dlgSub').textContent = sub; field.hidden = !input; field.value = initial; // initial: text the box starts with (editable, never cleared for you)
     const status = title === 'Your status', count = () => $('dlgCount').textContent = `${field.value.length} / 60`;
     field.placeholder = status ? 'Enter your status...' : '';
     field.maxLength = status ? 60 : 524288;
     $('dlgCount').hidden = !status; field.oninput = count; count();
     $('dlg').hidden = false;
-    if (input) field.focus();
+    if (input) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
     const close = (ok) => { $('dlg').hidden = true; done(input ? (ok ? field.value : null) : ok); };
     $('dlgOk').onclick = () => close(true);
     $('dlgCancel').onclick = () => close(false);
