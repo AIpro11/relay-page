@@ -58,7 +58,21 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 #peer{display:flex;gap:10px;align-items:center;min-width:0}
 #peer .av{width:40px;height:40px;border:2px solid var(--wa,#a23cf0)}
-.attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment small{overflow-wrap:anywhere}.attachment .pv{display:block;max-width:100%;max-height:280px;border-radius:12px;background:#0006;object-fit:contain}.attachment img.pv{cursor:zoom-in}.attachment audio.pv{width:100%;min-width:220px;max-height:none;background:none;border-radius:20px}.lightbox{position:fixed;inset:0;z-index:1000;background:#000e;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}.lightbox img{max-width:100%;max-height:100%;object-fit:contain}
+.attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment small{overflow-wrap:anywhere}.attachment .pv{display:block;max-width:100%;max-height:280px;border-radius:12px;background:#0006;object-fit:contain}.attachment img.pv{cursor:zoom-in}.attachment audio.pv{width:100%;min-width:220px;max-height:none;background:none;border-radius:20px}.edited{opacity:.65;font-size:11px;margin-left:5px}
+#composer #micBtn{flex:none;align-self:flex-end;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--cf);transition:transform .15s,opacity .2s}
+#composer #micBtn[hidden]{display:none}
+#composer #micBtn svg{width:22px;height:22px;stroke-width:2}
+#composer #micBtn:active{transform:scale(.92)}
+#composer #micBtn:disabled{opacity:.35;cursor:not-allowed}
+#rec{display:none;flex:1;min-width:0;align-items:center;gap:10px;min-height:58px;padding:7px;border-radius:28px;background:var(--cbg);color:var(--cf);border:1px solid var(--cline)}
+#composer.recording .field,#composer.recording #send{display:none}
+#composer.recording #rec{display:flex}
+#rec button{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:var(--cchip);color:var(--cf)}
+#rec #recStop{background:linear-gradient(150deg,#2f3aa6 0%,#5a2bb4 55%,#7a2fc8 100%);color:#fff}
+#rec button svg{width:22px;height:22px}
+#rec canvas{flex:1;min-width:0;height:36px;color:var(--cf)}
+#rec #recTime{flex:none;min-width:34px;text-align:right;font-size:14px;font-variant-numeric:tabular-nums;opacity:.8}
+.lightbox{position:fixed;inset:0;z-index:1000;background:#000e;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}.lightbox img{max-width:100%;max-height:100%;object-fit:contain}
 #find{margin:0 10px 8px;width:auto;flex:none}
 
 /* Message composer: one capsule, send lives inside it and "charges" when there is text */
@@ -280,7 +294,7 @@ body.wall #replyBar #replyX{background:none!important;border:0!important;color:#
 <header><button id="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><span id="peer"></span><button id="voice2" type="button" aria-label="Voice channel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A15 15 0 014 5a1 1 0 011-1z"/></svg></button><button id="more" type="button" aria-label="Block or ignore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button></header>
 <div class="scroll" id="msgs"></div>
 <div id="replyBar" hidden><div id="replyBody"><b id="replyWho"></b><span id="replyText"></span></div><button id="replyX" type="button" aria-label="Cancel reply">✕</button></div>
-<footer id="composer"><input id="attachFile" type="file" hidden><div class="field"><button id="attachBtn" type="button" aria-label="Attach a file" title="Recipient is offline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="text" rows="1" placeholder="Message..." style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button></div><button id="send" type="button" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.8 13.2M21 3l-6.5 18-3.7-7.8L3 9.5 21 3z"/></svg></button></footer>
+<footer id="composer"><input id="attachFile" type="file" hidden><div class="field"><button id="attachBtn" type="button" aria-label="Attach a file" title="Recipient is offline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="text" rows="1" placeholder="Message..." style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button><button id="micBtn" type="button" aria-label="Record a voice message" title="Record a voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button></div><button id="send" type="button" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.8 13.2M21 3l-6.5 18-3.7-7.8L3 9.5 21 3z"/></svg></button><div id="rec"><button id="recCancel" type="button" aria-label="Cancel recording"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><canvas id="recWave"></canvas><span id="recTime">0:00</span><button id="recStop" type="button" aria-label="Stop and send"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button></div></footer>
 <div id="ro" hidden></div>
 </section>
 
@@ -337,6 +351,7 @@ import { createGifPicker, renderGif } from './gif-picker.js?v=4';
 import { createProfile } from './profile.js?v=9';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 const REPLY = '\u0001reply:';
+const EDIT = '\u0001edit:'; // {i: message id, x: new text}, only ever changes the sender's own message on the other side
 const preview = (t) => parseGifMessage(t) ? '🖼️ GIF' : unbold(t);
 const $ = (id) => document.getElementById(id);
 const cut = (s, n) => [...s].slice(0, n).join(''); // slice by character so emoji are never split
@@ -402,7 +417,7 @@ const fields = ['pub', 'name'];
 let saved = read('relay');
 try { if (location.hash) saved = { ...saved, ...JSON.parse(atob(location.hash.slice(1))) }; } catch {}
 fields.forEach((f) => $(f).value = saved[f] || '');
-let device, busy, open = null, chats = {}, replyTo = null;
+let device, busy, open = null, chats = {}, replyTo = null, editing = null, recorder = null;
 
 const page = (id) => ['home', 'chat', 'settings'].forEach((p) => $(p).hidden = p !== id);
 const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
@@ -631,6 +646,8 @@ function drawComposer() {
   const peerOnline = !!open && !!device?.online.has(open);
   $('attachBtn').disabled = !peerOnline || !!mode;
   $('attachBtn').title = peerOnline ? 'Attach a file' : 'Recipient is offline';
+  $('micBtn').disabled = !peerOnline || !!mode;
+  $('micBtn').title = peerOnline ? 'Record a voice message' : 'Recipient is offline';
   $('composer').hidden = !!mode; $('ro').hidden = !mode;
   if (mode) emojiText($('ro'), (mode === 'blocked' ? '🚫 You blocked ' : '🔇 You ignored ') + label(open) + ' · read only');
   if (mode) replyTo = null;
@@ -853,6 +870,7 @@ function bubble(m) {
     box = el('div', out);
     box.append(...quote(m));
     richText(box, m.text, { links: false }); // **bold** shows as bold
+    if (m.edited) box.append(el('span', 'edited', 'edited'));
     box.append(document.createTextNode(tick));
   }
   gesture(box, m);
@@ -912,6 +930,7 @@ function add(id, text, out, mid, extra = {}) {
   return save();
 }
 function show(id) {
+  cancelRec();
   open = id; replyTo = null; if (chats[id]) chats[id].unread = false;
   save(); drawPeer(); page('chat'); drawChat();
 }
@@ -936,6 +955,15 @@ const make = () => {
           const attachment = { ...JSON.parse(m.text.slice('\u0001live:'.length)), live: true, mid: m.mid, from: m.from, ready: false };
           return add(m.from, '', false, undefined, { id: m.mid, attachment });
         } catch { return add(m.from, 'Unsupported or damaged file', false, undefined, { id: m.mid }); }
+      }
+      if (m.text.startsWith(EDIT)) {
+        try {
+          const r = JSON.parse(m.text.slice(EDIT.length));
+          const x = typeof r.i === 'string' && typeof r.x === 'string' && r.x.length <= 8000 &&
+            chats[m.from]?.msgs.find((q) => !q.out && q.id === r.i && !q.unsent && !q.attachment);
+          if (x) { x.text = r.x; x.edited = true; drawList(); if (open === m.from) drawChat(); return save(); }
+        } catch { /* ignore a damaged edit */ }
+        return;
       }
       if (m.text.startsWith(STATUS)) {
         (people.status ??= {})[m.from] = clean(m.text.slice(STATUS.length));
@@ -1157,6 +1185,12 @@ on('send', async () => {
   const text = $('text').value.trim();
   if (!vault) { log('Error: join first in Settings'); return page('home'); }
   if (!text || chats[open]?.mode) return;
+  if (editing) {
+    const m = editing, to = open;
+    await editMessage(to, m, text);
+    editing = null; drawReply(); $('text').value = ''; syncGif();
+    return;
+  }
   const reply = replyTo;
   await deliver(text, reply);
   if (replyTo === reply) clearReply();
@@ -1168,9 +1202,7 @@ on('attachBtn', () => {
   if (!open || chats[open]?.mode) throw new Error('Open an available chat first');
   $('attachFile').click();
 });
-$('attachFile').onchange = async () => {
-  const file = $('attachFile').files[0];
-  if (!file) return;
+async function sendFile(file) {
   const to = open;
   try {
     if (!vault || !to || chats[to]?.mode || !device?.online.has(to)) throw new Error('Recipient must be online to upload a file');
@@ -1183,11 +1215,88 @@ $('attachFile').onchange = async () => {
     storeFile(meta.mid, file, file.name);
     log(meta.queued ? `${file.name} is queued. It will start when ${to} is online.` : `Waiting for ${to} to accept ${file.name}…`);
   } catch (e) { log('Attachment error: ' + e.message); }
-  finally { $('attachFile').value = ''; }
+}
+$('attachFile').onchange = async () => {
+  const file = $('attachFile').files[0];
+  if (!file) return;
+  try { await sendFile(file); } finally { $('attachFile').value = ''; }
 };
+/* ───────────── Voice messages: record, then send as a live-relay audio file ───────────── */
+const REC_MAX = 10 * 60000;
+const recMime = () => ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']
+  .find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || '';
+function drawWave(levels) {
+  const c = $('recWave'), g = c.getContext('2d'), w = c.width, h = c.height, dpr = window.devicePixelRatio || 1;
+  const slot = 7 * dpr, n = Math.floor(w / slot);
+  g.clearRect(0, 0, w, h);
+  g.strokeStyle = getComputedStyle(c).color; g.lineWidth = 3 * dpr; g.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const lv = levels[levels.length - n + i]; // newest on the right, empty slots stay dots
+    const bar = lv === undefined ? 0 : Math.max(0, lv * h - 3 * dpr), x = i * slot + slot / 2;
+    g.beginPath(); g.moveTo(x, h / 2 - bar / 2); g.lineTo(x, h / 2 + bar / 2); g.stroke();
+  }
+}
+async function startRec() {
+  if (recorder) return;
+  if (!vault) { log('Error: join first in Settings'); return page('home'); }
+  const to = open;
+  if (!to || chats[to]?.mode || !device?.online.has(to)) throw new Error('Recipient must be online to send a voice message');
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('This browser cannot record audio');
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  const mime = recMime();
+  let mr;
+  try { mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
+  catch (e) { stream.getTracks().forEach((t) => t.stop()); throw e; }
+  const chunks = [], levels = [], started = Date.now();
+  let ctx, waveTimer, clockTimer, maxTimer, cancelled = false;
+  mr.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
+  mr.onerror = () => { cancelled = true; if (mr.state !== 'inactive') mr.stop(); };
+  mr.onstop = async () => {
+    clearInterval(waveTimer); clearInterval(clockTimer); clearTimeout(maxTimer);
+    ctx?.close().catch(() => {});
+    stream.getTracks().forEach((t) => t.stop());
+    $('composer').classList.remove('recording');
+    recorder = null;
+    if (cancelled) return;
+    if (Date.now() - started < 600 || !chunks.length) return log('Voice message too short');
+    const type = (mr.mimeType || mime || 'audio/webm').split(';')[0];
+    const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+    const d = new Date(), z = (v) => String(v).padStart(2, '0');
+    const name = `voice-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${ext}`;
+    await sendFile(new File(chunks, name, { type }));
+  };
+  recorder = { stop: () => mr.state !== 'inactive' && mr.stop(), cancel: () => { cancelled = true; if (mr.state !== 'inactive') mr.stop(); } };
+  $('composer').classList.add('recording');
+  const c = $('recWave'), dpr = window.devicePixelRatio || 1;
+  c.width = Math.max(1, Math.round(c.clientWidth * dpr)); c.height = Math.max(1, Math.round(c.clientHeight * dpr));
+  $('recTime').textContent = '0:00';
+  try { // live waveform from the microphone level
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const an = ctx.createAnalyser(); an.fftSize = 512;
+    ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Uint8Array(an.fftSize);
+    waveTimer = setInterval(() => {
+      an.getByteTimeDomainData(buf);
+      let sum = 0; for (const v of buf) sum += ((v - 128) / 128) ** 2;
+      levels.push(Math.min(1, Math.sqrt(sum / buf.length) * 3.2));
+      if (levels.length > 300) levels.shift();
+      drawWave(levels);
+    }, 70);
+  } catch { drawWave([]); }
+  clockTimer = setInterval(() => {
+    const sec = Math.floor((Date.now() - started) / 1000);
+    $('recTime').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  }, 250);
+  maxTimer = setTimeout(() => recorder?.stop(), REC_MAX);
+  mr.start(1000);
+}
+function cancelRec() { recorder?.cancel(); }
+on('micBtn', startRec);
+$('recStop').onclick = () => recorder?.stop();
+$('recCancel').onclick = () => recorder?.cancel();
 // The GIF button only exists while something is being typed; the typed text becomes the first search
 const grow = () => { const t = $('text'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 144) + 'px'; };
-const syncGif = () => { grow(); $('gifBtn').hidden = !$('text').value.trim() || !!chats[open]?.mode; };
+const syncGif = () => { grow(); const typed = !!$('text').value.trim(); $('gifBtn').hidden = !typed || !!chats[open]?.mode; $('micBtn').hidden = typed || !!editing || !!chats[open]?.mode; };
 $('text').addEventListener('input', syncGif);
 const gifPicker = createGifPicker({
   search: (q, page) => {
@@ -1330,6 +1439,7 @@ const MO = {
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
   send: '<path d="M21 3L10 14M21 3l-6.5 18-3.5-8-8-3.5z"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  edit: '<path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16v4zM13.5 6.5l4 4"/>',
 };
 const moSvg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${MO[k]}</svg>`;
 const moRoot = Object.assign(document.createElement('div'), { id: 'moSheet', hidden: true });
@@ -1387,6 +1497,8 @@ function openMenu(m) {
   if (!m.unsent) {
     actions.push({ label: 'Reply', icon: 'reply', primary: true, run: () => setReply(m) });
     actions.push({ label: 'Copy', icon: 'copy', run: safe(() => copyText(m)) });
+    if (m.out && m.mid && !m.attachment && !parseGifMessage(m.text) && Date.now() - m.t < UNSEND_WINDOW)
+      actions.push({ label: 'Edit', icon: 'edit', run: () => startEdit(m) });
   }
   actions.push({ label: 'Delete for me', icon: 'trash', run: safe(() => removeLocal(to, m)) });
   if (m.out && m.mid && !m.unsent && Date.now() - m.t < UNSEND_WINDOW)
@@ -1449,9 +1561,34 @@ function gesture(box, m) {
   box.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!held && !swiping) { stop(); held = true; openMenu(m); } });
   box.addEventListener('click', (e) => { if (mute) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 }
-function setReply(m) { replyTo = { q: snippet(m), mine: !!m.out }; drawReply(); $('text').focus(); }
-function clearReply() { replyTo = null; drawReply(); }
+function setReply(m) {
+  if (editing) { editing = null; $('text').value = ''; syncGif(); }
+  replyTo = { q: snippet(m), mine: !!m.out }; drawReply(); $('text').focus();
+}
+function clearReply() {
+  if (editing) { editing = null; $('text').value = ''; syncGif(); }
+  replyTo = null; drawReply();
+}
+function startEdit(m) {
+  replyTo = null; editing = m; drawReply();
+  const t = $('text'); t.value = m.text; syncGif(); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+}
+// Sends the new text to the friend and changes the message here. The friend's device only accepts it for a message that came from you.
+async function editMessage(to, m, text) {
+  const cur = chats[to]?.msgs.find((x) => x === m || (x.out && x.mid === m.mid));
+  if (!cur || cur.unsent) throw new Error('This message is no longer available');
+  if (text === cur.text) return;
+  await device.send(to, EDIT + JSON.stringify({ i: cur.mid, x: text }));
+  cur.text = text; cur.edited = true;
+  drawList(); if (open === to) drawChat();
+  await save();
+}
 function drawReply() {
+  if (editing) {
+    $('replyBar').hidden = false;
+    emojiText($('replyWho'), 'Edit message'); emojiText($('replyText'), snippet(editing));
+    return;
+  }
   $('replyBar').hidden = !replyTo;
   if (!replyTo) return;
   emojiText($('replyWho'), replyTo.mine ? 'You' : nick(open));
