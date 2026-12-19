@@ -77,17 +77,10 @@ body.wall #composer{--cf:#fff;--cbg:#100f22b8;--cline:#ffffff26}
 /* Send: purple gradient disc with a violet ring; flies off when pressed */
 #composer #send{position:relative;flex:none;display:grid;place-items:center;width:50px;height:50px;margin:0;padding:0;border:0;border-radius:50%;background:linear-gradient(150deg,#2f3aa6 0%,#5a2bb4 55%,#7a2fc8 100%);color:#fff;box-shadow:0 0 0 0 #a855f700,0 4px 18px #5b21b655;transition:transform .18s cubic-bezier(.3,1.6,.5,1),box-shadow .3s}
 #composer #send svg{width:24px;height:24px;stroke-width:2.2;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
-#composer #send::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #c77dff;opacity:0;pointer-events:none}
 #composer:has(#text:not(:placeholder-shown)) #send{animation:sendBreath 2.4s ease-in-out infinite}
 #composer:has(#text:not(:placeholder-shown)) #send svg{transform:rotate(-8deg) scale(1.06)}
 @keyframes sendBreath{0%,100%{box-shadow:0 0 0 0 #a855f700,0 4px 18px #7c3aed66}50%{box-shadow:0 0 0 7px #a855f726,0 4px 26px #a855f7aa}}
 #composer #send:active{transform:scale(.86);animation:none}
-#composer #send.sent{animation:sendPop .5s cubic-bezier(.3,1.5,.5,1)}
-#composer #send.sent::after{animation:sendRing .6s ease-out}
-#composer #send.sent svg{animation:planeFly .6s cubic-bezier(.5,0,.7,.3)}
-@keyframes sendPop{0%{transform:scale(.86)}55%{transform:scale(1.14)}100%{transform:scale(1)}}
-@keyframes sendRing{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.9)}}
-@keyframes planeFly{0%{transform:translate(0,0) rotate(-8deg)}45%{transform:translate(34px,-34px) rotate(-8deg);opacity:0}46%{transform:translate(-34px,34px) rotate(-8deg);opacity:0}100%{transform:translate(0,0) rotate(0);opacity:1}}
 #composer #send:focus-visible{outline:0;box-shadow:0 0 0 4px #a855f744}
 @media(max-width:360px){#composer{gap:8px;padding-left:8px;padding-right:8px}#composer .field{padding:5px}#composer #attachBtn{width:40px;height:40px}#composer #send{width:46px;height:46px}}
 @media(prefers-reduced-motion:reduce){#composer *,#composer ::after{transition:none!important;animation:none!important}}
@@ -1415,10 +1408,4 @@ if (location.search.includes('debug')) {
     t.addEventListener(type, (e) => show(type + ' ' + (e.inputType || '')));
   document.addEventListener('selectionchange', () => show('cursor moved'));
 }
-</script>
-<script>
-// Send button reward: plane flies off, ring bursts, tiny buzz. Only when there is something to send.
-(()=>{const s=document.getElementById('send'),t=document.getElementById('text');if(!s||!t)return;
-s.addEventListener('click',()=>{if(!t.value.trim())return;s.classList.remove('sent');void s.offsetWidth;s.classList.add('sent');try{navigator.vibrate&&navigator.vibrate(14)}catch(e){}},true);
-s.addEventListener('animationend',e=>{if(e.animationName==='sendPop')s.classList.remove('sent')});})();
 </script>
