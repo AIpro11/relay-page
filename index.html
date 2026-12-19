@@ -58,61 +58,46 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 #peer{display:flex;gap:10px;align-items:center;min-width:0}
 #peer .av{width:40px;height:40px;border:2px solid var(--wa,#a23cf0)}
-#composer{position:relative;align-items:center}#attachBtn{width:42px;flex:none;padding:0;height:48px;font-size:25px} .attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment small{overflow-wrap:anywhere}
-#composer .field{flex:1;display:flex;align-items:center;background:var(--soft);border-radius:18px;min-width:0}
-#composer .field textarea{flex:1;min-width:0;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;-webkit-appearance:none;appearance:none;margin:0;padding:14px 8px 14px 20px;font-size:17px;line-height:24px;height:52px;max-height:144px;overflow-y:auto;resize:none;border-radius:0;-webkit-tap-highlight-color:transparent}
-#composer .field textarea:focus{outline:0!important;border:0!important;box-shadow:none!important}
-#composer{align-items:flex-end}
-#composer #send{align-self:flex-end;height:52px}
-#attachBtn:disabled{opacity:.32;filter:grayscale(1);cursor:not-allowed;pointer-events:none}
-#composer .field{border-radius:28px!important;min-height:52px;align-items:flex-end}
-#composer #gifBtn{align-self:flex-end;margin-bottom:11px!important;height:auto!important;background:transparent!important;box-shadow:none!important;filter:none!important;text-shadow:none!important}
-#composer #gifBtn{width:auto;margin:0 12px 0 8px;padding:3px 7px;flex:none;background:none;color:#fff;border:2.5px solid #fff;border-radius:8px;font-weight:900;font-size:14px;line-height:17px;letter-spacing:.2px;box-shadow:none}
-#composer #gifBtn[hidden]{display:none}
+.attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment small{overflow-wrap:anywhere}
 #find{margin:0 10px 8px;width:auto;flex:none}
 
-/* Redesigned message composer */
-#composer{display:flex;align-items:center;gap:12px;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
-#composer .field{display:flex;align-items:center;flex:1;min-width:0;min-height:62px;padding:0 10px 0 12px;border-radius:34px!important;background:#171a2c;border:2px solid #ffffff55;box-shadow:inset 0 1px 0 #ffffff0c}
-#composer #attachBtn{position:relative;display:grid;place-items:center;flex:0 0 54px;width:54px;height:46px;margin:0 10px 0 0;padding:0;background:transparent;border:0;border-right:2px solid #ffffff40;border-radius:0;color:#fff;font-size:0}
-#composer #attachBtn svg{width:34px;height:34px;stroke-width:2.5}
-#composer #attachBtn:disabled{opacity:.28;filter:grayscale(1);cursor:not-allowed}
-#composer .field textarea{height:48px;min-height:48px;max-height:132px;padding:12px 5px;font-size:17px;line-height:24px;color:#fff}
-#composer .field textarea::placeholder{color:#ffffff80}
-#composer #gifBtn{flex:none;width:auto;margin:0 4px 0 8px!important;padding:5px 10px!important;border:2px solid #fff!important;border-radius:11px!important;background:transparent!important;color:#fff!important;font-size:15px;line-height:20px}
-#composer #send{display:grid;place-items:center;flex:0 0 62px;width:62px;height:62px;margin:0;padding:0;border-radius:50%;background:linear-gradient(145deg,#6d28d9,#4211a8);border:2px solid #a78bfa;color:#fff;box-shadow:0 0 15px #7c3aed55}
-#composer #send svg{width:31px;height:31px;stroke-width:2.2}
-body.wall #composer .field{background:#171a2cdd;border:2px solid #ffffff55}
-body.wall #composer #send{border-radius:50%;background:linear-gradient(145deg,#6d28d9,#4211a8);border:2px solid #a78bfa;box-shadow:0 0 15px #7c3aed55}
-body.wall #composer #attachBtn{background:transparent;border-right:2px solid #ffffff40}
-body.wall #composer #attachBtn:disabled{opacity:.28;filter:grayscale(1)}
-@media(max-width:380px){
-  #composer{gap:8px;padding-left:8px;padding-right:8px}
-  #composer .field{min-height:56px;padding-left:7px}
-  #composer #attachBtn{flex-basis:44px;width:44px;margin-right:6px}
-  #composer #send{flex-basis:56px;width:56px;height:56px}
-  #composer #gifBtn{margin-left:4px!important;padding:4px 7px!important}
+/* Message composer: one capsule, send lives inside it and "charges" when there is text */
+#composer{--cf:var(--fg);--cbg:var(--soft);--cline:transparent;--cchip:color-mix(in srgb,var(--cf) 12%,transparent);display:flex;align-items:flex-end;padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
+body.wall #composer{--cf:#fff;--cbg:#100f22b8;--cline:#ffffff26}
+#composer .field{display:flex;align-items:flex-end;gap:4px;flex:1;min-width:0;min-height:56px;padding:6px;border-radius:28px;background:var(--cbg);color:var(--cf);border:1px solid var(--cline);transition:border-color .2s,box-shadow .2s}
+#composer .field:focus-within{border-color:color-mix(in srgb,var(--wa,var(--me)) 75%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--wa,var(--me)) 20%,transparent)}
+#composer #attachBtn{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:var(--cchip);color:var(--cf);transition:transform .15s,opacity .2s}
+#composer #attachBtn svg{width:22px;height:22px;stroke-width:2.2}
+#composer #attachBtn:active{transform:scale(.92)}
+#composer #attachBtn:disabled{opacity:.35;cursor:not-allowed}
+#composer .field textarea{flex:1;min-width:0;height:44px;min-height:44px;max-height:144px;margin:0;padding:10px 6px;border:0;border-radius:0;background:transparent;box-shadow:none;outline:0;color:inherit;font-size:17px;line-height:24px;resize:none;-webkit-appearance:none;appearance:none}
+#composer .field textarea::placeholder{color:color-mix(in srgb,var(--cf) 55%,transparent)}
+#composer #gifBtn{flex:none;align-self:flex-end;width:auto;height:30px;margin:0 2px 7px 0;padding:0 11px;border:0;border-radius:15px;background:var(--cchip);color:var(--cf);font-size:13px;font-weight:800;letter-spacing:.04em;line-height:30px;animation:gifpop .18s ease-out}
+#composer #gifBtn[hidden]{display:none}
+@keyframes gifpop{from{opacity:0;transform:translateX(8px) scale(.85)}}
+#composer #send{position:relative;flex:none;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:var(--cchip);color:#fff;transition:transform .15s,color .2s}
+#composer #send::before{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(145deg,var(--wd1,#6d28d9),var(--wd2,#4a1fb8)) padding-box;border:1.5px solid color-mix(in srgb,var(--wa,#a78bfa) 85%,transparent);box-shadow:0 0 16px color-mix(in srgb,var(--wa,#8b5cf6) 45%,transparent);transition:opacity .2s,transform .2s}
+#composer #send svg{position:relative;width:22px;height:22px;stroke-width:2.4;transition:transform .2s}
+#composer #send:active{transform:scale(.92)}
+#composer:has(#text:placeholder-shown) #send{color:color-mix(in srgb,var(--cf) 45%,transparent)}
+#composer:has(#text:placeholder-shown) #send::before{opacity:0;transform:scale(.7)}
+#composer:has(#text:placeholder-shown) #send svg{transform:translateY(1px)}
+#composer :is(button,textarea):focus-visible{outline:2px solid var(--wa,var(--me));outline-offset:2px}
+@media(max-width:360px){#composer{padding-left:8px;padding-right:8px}#composer .field{padding:5px}#composer :is(#attachBtn,#send){width:40px;height:40px}}
+@media(prefers-reduced-motion:reduce){#composer *,#composer ::before{transition:none!important;animation:none!important}}
 }
 
 /* Custom background: picture stays sharp, dark see-through cards on top (no blur) */
 body.wall{color:#fff}
 body.wall::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#0003,#0003),var(--wall) center/cover no-repeat}
 body.wall :is(#home header,#chat header){background:#0b0a1cb3;border:1px solid #ffffff26;border-radius:26px}
-body.wall :is(#back,#voice2,#more,#gear,#composer .field,#find,#stories button,#chats .row,#ro){background:#12112699;color:#fff;border:1px solid #ffffff26}
+body.wall :is(#back,#voice2,#more,#gear,#find,#stories button,#chats .row,#ro){background:#12112699;color:#fff;border:1px solid #ffffff26}
 body.wall #back{background:none;border:0}
 body.wall #gear svg{stroke:var(--wa,#c98bff)}
 body.wall #chats .row{border-radius:18px;margin-bottom:8px;opacity:1}
 body.wall #msgs div:not(.quote){background:#141328b3;color:#fff;border:1px solid #ffffff22;border-radius:22px;padding:10px 16px}
 body.wall #msgs div.out{border:1px solid transparent;background:linear-gradient(135deg,color-mix(in srgb,var(--wd1,#46218f) 90%,transparent),color-mix(in srgb,var(--wd2,#5028dc) 90%,transparent)) padding-box,linear-gradient(135deg,var(--wa,#8b5cf6),var(--wb,#3b82f6)) border-box}
 body.wall #msgs div.unsent{background:#1c2250b3;font-style:italic;color:#ffffffb3}
-body.wall #send{background:linear-gradient(135deg,var(--wd1,#46218f),var(--wd2,#5028dc)) padding-box,linear-gradient(135deg,var(--wa,#8b5cf6),var(--wb,#3b82f6)) border-box;color:#fff;border:2px solid transparent;border-radius:18px;box-shadow:0 0 14px color-mix(in srgb,var(--wa,#8b5cf6) 45%,transparent)}
-body.wall #composer .field{border-radius:28px;background:#1a1a2ecc;border:2px solid #ffffff3d;box-shadow:none!important;outline:0}
-body.wall #composer textarea{color:#fff}
-/* GIF button: white outlined badge, only shown while typing */
-body.wall #composer #gifBtn{margin:0 12px 11px 8px;padding:3px 7px;background:transparent;color:#fff;border:2.5px solid #fff;border-radius:8px;font-weight:900;font-size:14px;line-height:17px;box-shadow:none;animation:gifpop .18s ease-out}
-@keyframes gifpop{from{opacity:0;transform:translateX(8px) scale(.8)}}
-@media(prefers-reduced-motion:reduce){body.wall #composer #gifBtn{animation:none}}
-body.wall #composer ::placeholder{color:#fff9}
 /* Solid popups and the call screen keep the normal text colour */
 body.wall :is(#sheet,#call){color:var(--fg);text-shadow:none}
 /* Status cards pop out from the page */
@@ -196,7 +181,6 @@ body.wall #settings #adminBox :is(button:not(.eye),.filebtn,.tok){background:#ff
 body.wall #settings .seg button:not(.sel){background:#ffffff12}
 
 /* Colours follow the uploaded background (set from JS as --wa, --wb, --wd1, --wd2, --wk1, --wk2) */
-body.wall #composer #gifBtn{background:transparent!important;border:2.5px solid #fff!important;color:#fff;box-shadow:none!important}
 body.wall #dlgOk,body.wall #settings .seg button.sel{background:linear-gradient(135deg,var(--wd1,#46218f),var(--wd2,#5028dc)) padding-box,linear-gradient(135deg,var(--wa,#8b5cf6),var(--wb,#3b82f6)) border-box;border:2px solid transparent}
 body.wall #dlgCancel{border-color:color-mix(in srgb,var(--wa,#fff) 45%,transparent)}
 body.wall #sheet button:not(.danger){border-color:color-mix(in srgb,var(--wa,#fff) 45%,transparent)}
@@ -265,7 +249,7 @@ body.wall #replyBar #replyX{background:none!important;border:0!important;color:#
 <header><button id="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><span id="peer"></span><button id="voice2" type="button" aria-label="Voice channel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A15 15 0 014 5a1 1 0 011-1z"/></svg></button><button id="more" type="button" aria-label="Block or ignore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button></header>
 <div class="scroll" id="msgs"></div>
 <div id="replyBar" hidden><div id="replyBody"><b id="replyWho"></b><span id="replyText"></span></div><button id="replyX" type="button" aria-label="Cancel reply">✕</button></div>
-<footer id="composer"><input id="attachFile" type="file" hidden accept="image/*,audio/*,.pdf,.txt,.md,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.rtf,.odt,.ods,.mp4,.webm,.mov"><div class="field"><button id="attachBtn" type="button" aria-label="Attach a file" title="Recipient is offline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="text" rows="1" placeholder="Message..." style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button></div><button id="send" type="button" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.8 13.2M21 3l-6.5 18-3.7-7.8L3 9.5 21 3z"/></svg></button></footer>
+<footer id="composer"><input id="attachFile" type="file" hidden accept="image/*,audio/*,.pdf,.txt,.md,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.rtf,.odt,.ods,.mp4,.webm,.mov"><div class="field"><button id="attachBtn" type="button" aria-label="Attach a file" title="Recipient is offline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="text" rows="1" placeholder="Message..." style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button><button id="send" type="button" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></div></footer>
 <div id="ro" hidden></div>
 </section>
 
