@@ -58,7 +58,7 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 #peer{display:flex;gap:10px;align-items:center;min-width:0}
 #peer .av{width:40px;height:40px;border:2px solid var(--wa,#a23cf0)}
-.attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment small{overflow-wrap:anywhere}.attachment .pv{display:block;max-width:100%;max-height:280px;border-radius:12px;background:#0006;object-fit:contain}.attachment img.pv{cursor:zoom-in}.lightbox{position:fixed;inset:0;z-index:1000;background:#000e;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}.lightbox img{max-width:100%;max-height:100%;object-fit:contain}
+.attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment small{overflow-wrap:anywhere}.attachment .pv{display:block;max-width:100%;max-height:280px;border-radius:12px;background:#0006;object-fit:contain}.attachment img.pv{cursor:zoom-in}.attachment audio.pv{width:100%;min-width:220px;max-height:none;background:none;border-radius:20px}.lightbox{position:fixed;inset:0;z-index:1000;background:#000e;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}.lightbox img{max-width:100%;max-height:100%;object-fit:contain}
 #find{margin:0 10px 8px;width:auto;flex:none}
 
 /* Message composer: one capsule, send lives inside it and "charges" when there is text */
@@ -786,14 +786,18 @@ function previewFor(att) {
   }
   const type = (blob.type || '').toLowerCase();
   const image = /^image\/(png|jpe?g|gif|webp|avif|bmp)$/.test(type), video = /^video\/(mp4|webm|quicktime|ogg|x-m4v)$/.test(type);
-  if (!image && !video) return null;
+  const audio = /^audio\/(mpeg|mp3|mp4|x-m4a|m4a|aac|wav|x-wav|wave|ogg|opus|webm|flac|x-flac)$/.test(type);
+  if (!image && !video && !audio) return null;
   let url = previewUrls.get(att.mid);
   if (!url) previewUrls.set(att.mid, url = URL.createObjectURL(blob));
-  const node = document.createElement(image ? 'img' : 'video');
+  const node = document.createElement(image ? 'img' : audio ? 'audio' : 'video');
   node.className = 'pv';
   if (image) {
     node.src = url; node.alt = att.name || 'image'; node.loading = 'lazy';
     node.onclick = (e) => { e.stopPropagation(); lightbox(url); };
+  } else if (audio) {
+    node.src = url; node.controls = true; node.preload = 'metadata';
+    node.onclick = (e) => e.stopPropagation();
   } else {
     node.src = url + '#t=0.001'; // shows the first frame as a cover, also on iPhone
     node.controls = true; node.playsInline = true; node.preload = 'metadata';
