@@ -70,6 +70,30 @@ header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;st
 #composer #gifBtn{width:auto;margin:0 12px 0 8px;padding:3px 7px;flex:none;background:none;color:#fff;border:2.5px solid #fff;border-radius:8px;font-weight:900;font-size:14px;line-height:17px;letter-spacing:.2px;box-shadow:none}
 #composer #gifBtn[hidden]{display:none}
 #find{margin:0 10px 8px;width:auto;flex:none}
+
+/* Redesigned message composer */
+#composer{display:flex;align-items:center;gap:12px;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+#composer .field{display:flex;align-items:center;flex:1;min-width:0;min-height:62px;padding:0 10px 0 12px;border-radius:34px!important;background:#171a2c;border:2px solid #ffffff55;box-shadow:inset 0 1px 0 #ffffff0c}
+#composer #attachBtn{position:relative;display:grid;place-items:center;flex:0 0 54px;width:54px;height:46px;margin:0 10px 0 0;padding:0;background:transparent;border:0;border-right:2px solid #ffffff40;border-radius:0;color:#fff;font-size:0}
+#composer #attachBtn svg{width:34px;height:34px;stroke-width:2.5}
+#composer #attachBtn:disabled{opacity:.28;filter:grayscale(1);cursor:not-allowed}
+#composer .field textarea{height:48px;min-height:48px;max-height:132px;padding:12px 5px;font-size:17px;line-height:24px;color:#fff}
+#composer .field textarea::placeholder{color:#ffffff80}
+#composer #gifBtn{flex:none;width:auto;margin:0 4px 0 8px!important;padding:5px 10px!important;border:2px solid #fff!important;border-radius:11px!important;background:transparent!important;color:#fff!important;font-size:15px;line-height:20px}
+#composer #send{display:grid;place-items:center;flex:0 0 62px;width:62px;height:62px;margin:0;padding:0;border-radius:50%;background:linear-gradient(145deg,#6d28d9,#4211a8);border:2px solid #a78bfa;color:#fff;box-shadow:0 0 15px #7c3aed55}
+#composer #send svg{width:31px;height:31px;stroke-width:2.2}
+body.wall #composer .field{background:#171a2cdd;border:2px solid #ffffff55}
+body.wall #composer #send{border-radius:50%;background:linear-gradient(145deg,#6d28d9,#4211a8);border:2px solid #a78bfa;box-shadow:0 0 15px #7c3aed55}
+body.wall #composer #attachBtn{background:transparent;border-right:2px solid #ffffff40}
+body.wall #composer #attachBtn:disabled{opacity:.28;filter:grayscale(1)}
+@media(max-width:380px){
+  #composer{gap:8px;padding-left:8px;padding-right:8px}
+  #composer .field{min-height:56px;padding-left:7px}
+  #composer #attachBtn{flex-basis:44px;width:44px;margin-right:6px}
+  #composer #send{flex-basis:56px;width:56px;height:56px}
+  #composer #gifBtn{margin-left:4px!important;padding:4px 7px!important}
+}
+
 /* Custom background: picture stays sharp, dark see-through cards on top (no blur) */
 body.wall{color:#fff}
 body.wall::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#0003,#0003),var(--wall) center/cover no-repeat}
@@ -241,7 +265,7 @@ body.wall #replyBar #replyX{background:none!important;border:0!important;color:#
 <header><button id="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><span id="peer"></span><button id="voice2" type="button" aria-label="Voice channel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A15 15 0 014 5a1 1 0 011-1z"/></svg></button><button id="more" type="button" aria-label="Block or ignore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button></header>
 <div class="scroll" id="msgs"></div>
 <div id="replyBar" hidden><div id="replyBody"><b id="replyWho"></b><span id="replyText"></span></div><button id="replyX" type="button" aria-label="Cancel reply">✕</button></div>
-<footer id="composer"><button id="attachBtn" type="button" aria-label="Attach a file">＋</button><input id="attachFile" type="file" hidden accept="image/*,audio/*,.pdf,.txt,.md,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.rtf,.odt,.ods,.mp4,.webm,.mov"><div class="field"><textarea id="text" rows="1" placeholder="Message..." style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button></div><button id="send">Send</button></footer>
+<footer id="composer"><input id="attachFile" type="file" hidden accept="image/*,audio/*,.pdf,.txt,.md,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.rtf,.odt,.ods,.mp4,.webm,.mov"><div class="field"><button id="attachBtn" type="button" aria-label="Attach a file" title="Recipient is offline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="text" rows="1" placeholder="Message..." style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button></div><button id="send" type="button" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.8 13.2M21 3l-6.5 18-3.7-7.8L3 9.5 21 3z"/></svg></button></footer>
 <div id="ro" hidden></div>
 </section>
 
