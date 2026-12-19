@@ -1,4 +1,4 @@
-# Relay
+# spaghetti chat
 
 Private messaging. Secure connections. Real-time communication.
 
