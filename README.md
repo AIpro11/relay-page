@@ -1,4 +1,4 @@
-# spaghetti chat
+# Spaghetti chat
 
 Private messaging. Secure connections. Real-time communication.
 
