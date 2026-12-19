@@ -235,6 +235,38 @@ body.wall #replyBar #replyX{background:none!important;border:0!important;color:#
 #moSheet .mo-btn.cancel{margin-top:14px;height:52px;background:color-mix(in srgb,#fff 4%,#11102a)}
 @keyframes moIn{from{opacity:0;transform:translateY(16px) scale(.97)}}
 @media(prefers-reduced-motion:reduce){#moSheet .mo-btn{animation:none}}
+
+/* ── Incoming file popup ── */
+#inc{position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:18px;background:#05030f99;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:incFade .2s ease-out}
+#inc .box{width:100%;max-width:420px;color:#fff;padding:18px;border-radius:30px;background:linear-gradient(160deg,#2a1b4d99,#100c24ee 60%);border:1.5px solid transparent;background-clip:padding-box;position:relative;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--wa,#a855f7) 70%,transparent),0 0 40px color-mix(in srgb,var(--wa,#a855f7) 45%,transparent),0 20px 60px #000a,inset 0 1px 0 #ffffff22;animation:incPop .32s cubic-bezier(.2,.9,.3,1.15)}
+#inc .top{display:flex;align-items:center;gap:14px}
+#inc .ic{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#ffffff12;border:1px solid #ffffff2e}
+#inc svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#inc .tt{flex:1;min-width:0}
+#inc h3{margin:0;font-size:21px;font-weight:700}
+#inc .tt div{opacity:.7;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#inc .x{flex:none;width:38px;height:38px;margin:0;padding:0;border-radius:50%;display:grid;place-items:center;background:#ffffff12;border:1px solid #ffffff2e}
+#inc .x svg{width:16px;height:16px}
+#inc .file{display:flex;align-items:center;gap:14px;margin:16px 0;padding:12px;border-radius:22px;background:#ffffff0a;border:1px solid #ffffff26}
+#inc .thumb{flex:none;width:72px;height:72px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,#7c3aed,#3b82f6)}
+#inc .thumb svg{width:32px;height:32px}
+#inc .fi{min-width:0}
+#inc .fn{font-weight:700;font-size:17px;overflow-wrap:anywhere;line-height:1.25}
+#inc .fm{margin-top:4px;font-size:13px;opacity:.7}
+#inc .acts{display:flex;gap:10px}
+#inc .acts button{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;padding:14px;border-radius:18px;font-weight:600;color:#fff;border:1px solid #ffffff2e}
+#inc .yes{flex:1.7;background:linear-gradient(135deg,#6366f1,#9333ea)!important;box-shadow:0 0 18px #9333ea66,inset 0 1px 0 #ffffff44}
+#inc .no{flex:1;background:#ffffff12}
+#inc .acts svg{width:20px;height:20px}
+#inc .auto{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px}
+#inc .auto label{flex:1;display:flex;align-items:center;gap:10px;min-width:0}
+#inc .auto input{appearance:none;-webkit-appearance:none;flex:none;width:24px;height:24px;margin:0;padding:0;border-radius:8px;background:#ffffff0d;border:1.5px solid #ffffff55;display:grid;place-items:center}
+#inc .auto input:checked{background:#7c3aed;border-color:#a78bfa}
+#inc .auto input:checked::after{content:"✓";font-size:15px;line-height:1;color:#fff}
+#inc .inf{flex:none;width:30px;height:30px;margin:0;padding:0;border-radius:50%;background:none;border:1.5px solid #ffffff66;font-size:15px;opacity:.8}
+#inc .note{margin:10px 0 0;font-size:12.5px;opacity:.7;line-height:1.4}
+@keyframes incFade{from{opacity:0}}
+@keyframes incPop{from{opacity:0;transform:translateY(40px) scale(.94)}}
 </style>
 
 <section id="home">
@@ -321,6 +353,48 @@ const askYesNo = (text, yes) => new Promise((done) => {
   box.append(msg, mk('Decline', false, '#ffffff22'), mk(yes, true, '#7c3aed'));
   document.body.append(box);
   setTimeout(() => { if (box.isConnected) { box.remove(); done(false); } }, 60000);
+});
+// Incoming-file popup (accept / decline, with "always accept from this person")
+const autoKey = 'autoAccept';
+const autoOn = (id) => !!read(autoKey)[id];
+const setAuto = (id, on) => { try { const a = read(autoKey); on ? a[id] = 1 : delete a[id]; localStorage[autoKey] = JSON.stringify(a); } catch {} };
+const askIncoming = (from, meta) => new Promise((done) => {
+  const kind = meta.kind === 'video' ? 'Video' : meta.kind === 'image' ? 'Photo' : meta.kind === 'audio' ? 'Audio' : 'File';
+  const ext = (String(meta.name).split('.').pop() || '').toUpperCase().slice(0, 5);
+  const mb = meta.size >= 1048576 ? (meta.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(meta.size / 1024)) + ' KB';
+  const dur = meta.duration ? Math.floor(meta.duration / 60) + ':' + String(Math.floor(meta.duration % 60)).padStart(2, '0') : '';
+  const who = nick(from);
+  const dl = '<svg viewBox="0 0 24 24"><path d="M12 4v10M7.5 10 12 14.5 16.5 10M5 19h14"/></svg>';
+  const xx = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const play = '<svg viewBox="0 0 24 24" style="fill:#fff"><path d="M8 5v14l11-7z"/></svg>';
+  const doc = '<svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7zM14 3v5h5"/></svg>';
+  const root = el('div', '');
+  root.id = 'inc'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
+  root.innerHTML = `<div class="box">
+    <div class="top"><div class="ic">${dl}</div><div class="tt"><h3></h3><div class="sub2"></div></div><button class="x" type="button" aria-label="Close">${xx}</button></div>
+    <div class="file"><div class="thumb">${kind === 'Video' ? play : doc}</div><div class="fi"><div class="fn"></div><div class="fm"></div></div></div>
+    <div class="acts"><button class="yes" type="button">${dl}<span>Accept &amp; Download</span></button><button class="no" type="button">${xx}<span>Decline</span></button></div>
+    <div class="auto"><label><input type="checkbox" id="incAuto"><span class="al"></span></label><button class="inf" type="button" aria-label="What does this do?">i</button></div>
+    <p class="note" hidden>Files from this person will be received automatically without asking. You can still delete them anytime. Only turn this on for people you trust.</p>
+  </div>`;
+  const q = (c) => root.querySelector(c);
+  q('h3').textContent = 'Incoming ' + kind;
+  q('.sub2').textContent = `${who} is sending you ${kind === 'Video' ? 'a video' : kind === 'Photo' ? 'a photo' : kind === 'Audio' ? 'an audio clip' : 'a file'}`;
+  q('.fn').textContent = meta.name;
+  q('.fm').textContent = [mb, ext, dur].filter(Boolean).join('  •  ');
+  q('.al').textContent = `Always accept files from ${who}`;
+  let ended = false;
+  const finish = (v) => {
+    if (ended) return; ended = true;
+    if (v && q('#incAuto').checked) setAuto(from, true);
+    root.remove(); done(v);
+  };
+  q('.yes').onclick = () => finish(true);
+  q('.no').onclick = q('.x').onclick = () => finish(false);
+  q('.inf').onclick = () => { const n = q('.note'); n.hidden = !n.hidden; };
+  root.addEventListener('click', (e) => { if (e.target === root) finish(false); });
+  document.body.append(root);
+  setTimeout(() => finish(false), 120000);
 });
 const log = (s) => { $('log').prepend(el('div', '', s)); $('banner').textContent = s; };
 const RELAY_URL = 'wss://private-relay.arjitnandi6.workers.dev';
@@ -800,7 +874,7 @@ const make = () => {
       if (!meta) { device.rejectLiveVideo(offer.sid); return; }
       const small = (meta.kind === 'image' || meta.kind === 'audio') && meta.size <= 8 * 1048576;
       const what = meta.kind === 'video' ? 'a video' : meta.kind === 'image' ? 'a photo' : 'a file';
-      (small ? Promise.resolve(true) : askYesNo(`${offer.from} wants to send you ${what}: ${meta.name} (${(meta.size / 1048576).toFixed(1)} MB)`, 'Accept')).then((yes) => {
+      (small || autoOn(offer.from) ? Promise.resolve(true) : askIncoming(offer.from, meta)).then((yes) => {
         if (!yes) return device.rejectLiveVideo(offer.sid);
         device.acceptLiveVideo(offer).catch((e) => log('Transfer error: ' + e.message));
       });
