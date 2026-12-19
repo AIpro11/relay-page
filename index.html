@@ -58,7 +58,7 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 #peer{display:flex;gap:10px;align-items:center;min-width:0}
 #peer .av{width:40px;height:40px;border:2px solid var(--wa,#a23cf0)}
-.attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment small{overflow-wrap:anywhere}
+.attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment small{overflow-wrap:anywhere}.attachment .pv{display:block;max-width:100%;max-height:280px;border-radius:12px;background:#0006;object-fit:contain}.attachment img.pv{cursor:zoom-in}.lightbox{position:fixed;inset:0;z-index:1000;background:#000e;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}.lightbox img{max-width:100%;max-height:100%;object-fit:contain}
 #find{margin:0 10px 8px;width:auto;flex:none}
 
 /* Message composer: one capsule, send lives inside it and "charges" when there is text */
@@ -729,6 +729,38 @@ function quote(m) {
   q.append(el('b', '', m.reply.mine ? 'You' : nick(open)), el('span', '', m.reply.q));
   return [q];
 }
+// Files received or sent through the live relay live only in memory for this session, so previews work until the page is closed
+const liveFiles = new Map(), previewUrls = new Map();
+function lightbox(url) {
+  const o = el('div', 'lightbox'), i = Object.assign(document.createElement('img'), { src: url });
+  o.append(i); o.onclick = () => o.remove(); document.body.append(o);
+}
+function previewFor(att) {
+  const blob = att.live && liveFiles.get(att.mid);
+  if (!blob) return null;
+  const type = (blob.type || '').toLowerCase();
+  const image = /^image\/(png|jpe?g|gif|webp|avif|bmp)$/.test(type), video = /^video\/(mp4|webm|quicktime|ogg|x-m4v)$/.test(type);
+  if (!image && !video) return null;
+  let url = previewUrls.get(att.mid);
+  if (!url) previewUrls.set(att.mid, url = URL.createObjectURL(blob));
+  const node = document.createElement(image ? 'img' : 'video');
+  node.className = 'pv';
+  if (image) {
+    node.src = url; node.alt = att.name || 'image'; node.loading = 'lazy';
+    node.onclick = (e) => { e.stopPropagation(); lightbox(url); };
+  } else {
+    node.src = url + '#t=0.001'; // shows the first frame as a cover, also on iPhone
+    node.controls = true; node.playsInline = true; node.preload = 'metadata';
+    node.onclick = (e) => e.stopPropagation();
+  }
+  const settle = () => { // keep the chat at the bottom only if it already was
+    const m = $('msgs');
+    if (m.scrollHeight - m.scrollTop - m.clientHeight - node.offsetHeight < 120) m.scrollTop = m.scrollHeight;
+  };
+  node.addEventListener(image ? 'load' : 'loadedmetadata', settle);
+  node.onerror = () => node.remove(); // a format this browser cannot show: the Save button still works
+  return node;
+}
 function bubble(m) {
   const tick = m.mid ? (m.done ? '  ✓✓' : '  ✓') : '';
   const out = m.out ? 'out' : '';
@@ -738,6 +770,8 @@ function bubble(m) {
   else if (m.attachment) {
     box = el('div', out + ' attachment');
     box.append(...quote(m), el('b', '', '📎 ' + m.attachment.name));
+    const pv = previewFor(m.attachment);
+    if (pv) box.append(pv);
     box.append(el('small', '', `${(m.attachment.size / 1048576).toFixed(2)} MB · ${m.attachment.kind}`));
     if (!m.out) {
       const live = !!m.attachment.live;
@@ -748,7 +782,7 @@ function bubble(m) {
         b.disabled = true; b.textContent = live ? 'Preparing…' : 'Downloading…';
         try {
           const blob = live
-            ? device.takeLiveVideo(m.attachment.mid)
+            ? (liveFiles.get(m.attachment.mid) || device.takeLiveVideo(m.attachment.mid))
             : await device.downloadMedia(m.attachment, (p) => { b.textContent = `Downloading ${p.percent}%`; });
           if (!blob) throw new Error('The file is no longer available in this session. Ask them to send it again.');
           const url = URL.createObjectURL(blob);
@@ -882,6 +916,8 @@ const make = () => {
     onLiveProgress: (p) => log(`Receiving: ${p.percent}%`),
     onLiveComplete: (meta) => {
       const item = chats[meta.from]?.msgs.find((x) => x.id === meta.mid);
+      const blob = device.takeLiveVideo(meta.mid); // moved here so the chat can preview it and Save can reuse it
+      if (blob) liveFiles.set(meta.mid, blob);
       if (item?.attachment) { item.attachment.ready = true; save(); if (open === meta.from) drawChat(); }
       log(`Received ${meta.name}. Tap Save to keep it on this device.`);
     },
@@ -1091,6 +1127,7 @@ $('attachFile').onchange = async () => {
     log(`Preparing ${file.name}…`);
     const meta = await device.sendLiveVideo(to, file, (p) => log(`Sending ${file.name}: ${p.percent}%`)); // live relay: any file, nothing stored on the server
     friendData(); people.friends[to] = 1; shareKey(to); shareStatus(to); save();
+    liveFiles.set(meta.mid, file);
     add(to, '', true, meta.mid, { id: meta.mid, attachment: meta });
     log(meta.queued ? `${file.name} is queued. It will start when ${to} is online.` : `Waiting for ${to} to accept ${file.name}…`);
   } catch (e) { log('Attachment error: ' + e.message); }
