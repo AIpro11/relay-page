@@ -729,15 +729,61 @@ function quote(m) {
   q.append(el('b', '', m.reply.mine ? 'You' : nick(open)), el('span', '', m.reply.q));
   return [q];
 }
-// Files received or sent through the live relay live only in memory for this session, so previews work until the page is closed
-const liveFiles = new Map(), previewUrls = new Map();
+// Files sent or received through the live relay are kept encrypted in this browser (same key as the chat history),
+// so previews and Save survive a reload. They are deleted when their message is pruned or removed.
+const liveFiles = new Map(), previewUrls = new Map(), fileState = new Map();
+const fileKey = (mid) => 'file:' + mid, fileAad = (mid) => new TextEncoder().encode(fileKey(mid));
+async function storeFile(mid, blob, name = 'file') {
+  if (!vault) return;
+  try {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: fileAad(mid) }, vault.key, await blob.arrayBuffer());
+    await vault.store.set(fileKey(mid), { iv, ct, type: blob.type || '' });
+  } catch (e) { log(`Could not keep ${name} after reload: ${e.message}`); }
+}
+async function loadFile(mid) {
+  if (liveFiles.has(mid)) return liveFiles.get(mid);
+  if (!vault) return null;
+  try {
+    const box = await vault.store.get(fileKey(mid));
+    if (!box) return null;
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: box.iv, additionalData: fileAad(mid) }, vault.key, box.ct);
+    const blob = new Blob([plain], { type: box.type });
+    liveFiles.set(mid, blob);
+    return blob;
+  } catch { return null; }
+}
+let redrawTimer;
+const redrawSoon = () => { clearTimeout(redrawTimer); redrawTimer = setTimeout(() => { if (open) drawChat(); }, 60); };
+// Removes stored files whose message no longer exists (pruned, unsent or chat deleted)
+async function sweepFiles() {
+  if (!vault) return;
+  try {
+    const used = new Set();
+    for (const c of Object.values(chats)) for (const m of c.msgs) if (m.attachment?.mid) used.add(m.attachment.mid);
+    for (const k of await vault.store.keys('file:')) {
+      const mid = k.slice(5);
+      if (used.has(mid)) continue;
+      await vault.store.del(k);
+      liveFiles.delete(mid); fileState.delete(mid);
+      const u = previewUrls.get(mid); if (u) { URL.revokeObjectURL(u); previewUrls.delete(mid); }
+    }
+  } catch {}
+}
 function lightbox(url) {
   const o = el('div', 'lightbox'), i = Object.assign(document.createElement('img'), { src: url });
   o.append(i); o.onclick = () => o.remove(); document.body.append(o);
 }
 function previewFor(att) {
-  const blob = att.live && liveFiles.get(att.mid);
-  if (!blob) return null;
+  if (!att.live) return null;
+  const blob = liveFiles.get(att.mid);
+  if (!blob) { // after a reload: decrypt the stored copy once, then redraw
+    if (!fileState.has(att.mid)) {
+      fileState.set(att.mid, 'loading');
+      loadFile(att.mid).then((b) => { fileState.set(att.mid, b ? 'ok' : 'none'); if (b) redrawSoon(); });
+    }
+    return null;
+  }
   const type = (blob.type || '').toLowerCase();
   const image = /^image\/(png|jpe?g|gif|webp|avif|bmp)$/.test(type), video = /^video\/(mp4|webm|quicktime|ogg|x-m4v)$/.test(type);
   if (!image && !video) return null;
@@ -782,7 +828,7 @@ function bubble(m) {
         b.disabled = true; b.textContent = live ? 'Preparing…' : 'Downloading…';
         try {
           const blob = live
-            ? (liveFiles.get(m.attachment.mid) || device.takeLiveVideo(m.attachment.mid))
+            ? ((await loadFile(m.attachment.mid)) || device.takeLiveVideo(m.attachment.mid))
             : await device.downloadMedia(m.attachment, (p) => { b.textContent = `Downloading ${p.percent}%`; });
           if (!blob) throw new Error('The file is no longer available in this session. Ask them to send it again.');
           const url = URL.createObjectURL(blob);
@@ -838,6 +884,7 @@ async function openHistory(d) {
     localStorage.removeItem(old);
   }
   drawList();
+  sweepFiles();
 }
 function save() {
   if (!vault) return saving;
@@ -917,7 +964,7 @@ const make = () => {
     onLiveComplete: (meta) => {
       const item = chats[meta.from]?.msgs.find((x) => x.id === meta.mid);
       const blob = device.takeLiveVideo(meta.mid); // moved here so the chat can preview it and Save can reuse it
-      if (blob) liveFiles.set(meta.mid, blob);
+      if (blob) { liveFiles.set(meta.mid, blob); storeFile(meta.mid, blob, meta.name); }
       if (item?.attachment) { item.attachment.ready = true; save(); if (open === meta.from) drawChat(); }
       log(`Received ${meta.name}. Tap Save to keep it on this device.`);
     },
@@ -1024,7 +1071,7 @@ function prune() {
     changed = true;
     if (kept.length) c.msgs = kept; else if (c.mode) c.msgs = []; else delete chats[id];
   }
-  if (changed) { save(); drawList(); if (open) drawChat(); }
+  if (changed) { save(); drawList(); if (open) drawChat(); sweepFiles(); }
 }
 let days = '30';
 try { days = localStorage.getItem('keepDays') || days; } catch {}
@@ -1129,6 +1176,7 @@ $('attachFile').onchange = async () => {
     friendData(); people.friends[to] = 1; shareKey(to); shareStatus(to); save();
     liveFiles.set(meta.mid, file);
     add(to, '', true, meta.mid, { id: meta.mid, attachment: meta });
+    storeFile(meta.mid, file, file.name);
     log(meta.queued ? `${file.name} is queued. It will start when ${to} is online.` : `Waiting for ${to} to accept ${file.name}…`);
   } catch (e) { log('Attachment error: ' + e.message); }
   finally { $('attachFile').value = ''; }
