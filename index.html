@@ -58,7 +58,7 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 #peer{display:flex;gap:10px;align-items:center;min-width:0}
 #peer .av{width:40px;height:40px;border:2px solid var(--wa,#a23cf0)}
-.attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment small{overflow-wrap:anywhere}.attachment .pv{display:block;max-width:100%;max-height:280px;border-radius:12px;background:#0006;object-fit:contain}.attachment img.pv{cursor:zoom-in}.attachment audio.pv{width:100%;min-width:220px;max-height:none;background:none;border-radius:20px}.edited{opacity:.65;font-size:11px;margin-left:5px}
+.attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment button.attachment-save{align-self:flex-start;background:var(--me);color:#fff;border:1px solid color-mix(in srgb,var(--me) 75%,#000);font-weight:650;box-shadow:0 2px 8px color-mix(in srgb,var(--me) 22%,transparent)}.attachment button.attachment-save:disabled{opacity:.65}.attachment small{overflow-wrap:anywhere}.attachment .pv{display:block;max-width:100%;max-height:280px;border-radius:12px;background:#0006;object-fit:contain}.attachment img.pv{cursor:zoom-in}.attachment audio.pv{width:100%;min-width:220px;max-height:none;background:none;border-radius:20px}.edited{opacity:.65;font-size:11px;margin-left:5px}
 #composer #micBtn{flex:none;align-self:flex-end;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--cf);transition:transform .15s,opacity .2s}
 #composer #micBtn[hidden]{display:none}
 #composer #micBtn svg{width:22px;height:22px;stroke-width:2}
@@ -109,6 +109,7 @@ body.wall #back{background:none;border:0}
 body.wall #gear svg{stroke:var(--wa,#c98bff)}
 body.wall #chats .row{border-radius:18px;margin-bottom:8px;opacity:1}
 body.wall #msgs div:not(.quote){background:#141328b3;color:#fff;border:1px solid #ffffff22;border-radius:22px;padding:10px 16px}
+body.wall #msgs .attachment button.attachment-save{background:linear-gradient(135deg,var(--wd1,#46218f),var(--wd2,#5028dc));color:#fff;border:1px solid color-mix(in srgb,var(--wa,#8b5cf6) 65%,transparent)}
 body.wall #msgs div.out{border:1px solid transparent;background:linear-gradient(135deg,color-mix(in srgb,var(--wd1,#46218f) 90%,transparent),color-mix(in srgb,var(--wd2,#5028dc) 90%,transparent)) padding-box,linear-gradient(135deg,var(--wa,#8b5cf6),var(--wb,#3b82f6)) border-box}
 body.wall #msgs div.unsent{background:#1c2250b3;font-style:italic;color:#ffffffb3}
 /* Solid popups and the call screen keep the normal text colour */
@@ -842,7 +843,7 @@ function bubble(m) {
     box.append(el('small', '', `${(m.attachment.size / 1048576).toFixed(2)} MB · ${m.attachment.kind}`));
     if (!m.out) {
       const live = !!m.attachment.live;
-      const b = el('button', '', live ? (m.attachment.ready ? 'Save' : 'Waiting for file…') : 'Download / open');
+      const b = el('button', 'attachment-save', live ? (m.attachment.ready ? 'Save' : 'Waiting for file…') : 'Download / open');
       b.disabled = live && !m.attachment.ready;
       b.onclick = async (e) => {
         e.stopPropagation();
