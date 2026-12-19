@@ -108,9 +108,36 @@ const seal = async (key, text, aad) => {
 const unseal = async (key, box, aad) => dec.decode(await crypto.subtle.decrypt(
   { name: 'AES-GCM', iv: unb64(box.iv), additionalData: enc.encode(aad) }, key, unb64(box.ct)));
 
+
+const MEDIA_PREFIX = '\u0001media:';
+const MEDIA_LIMIT = 20 * 1024 * 1024;
+const MEDIA_CHUNK = 256 * 1024;
+const toB64Url = (buf) => b64(buf);
+const fromB64Url = (s) => unb64(s);
+const mediaKind = (file) => {
+  const type = (file.type || '').toLowerCase();
+  if (type.startsWith('video/')) return 'video';
+  if (type.startsWith('image/')) return 'image';
+  if (type.startsWith('audio/')) return 'audio';
+  const ext = file.name.toLowerCase().split('.').pop();
+  if (['png','jpg','jpeg','gif','webp','avif','bmp','svg'].includes(ext)) return 'image';
+  if (['mp3','wav','ogg','m4a','aac','flac','opus'].includes(ext)) return 'audio';
+  if (['pdf','txt','md','doc','docx','xls','xlsx','ppt','pptx','csv','rtf','odt','ods'].includes(ext)) return 'document';
+  return null;
+};
+const mediaIv = (base, index) => {
+  const iv = new Uint8Array(base);
+  const v = new DataView(iv.buffer);
+  v.setUint32(8, v.getUint32(8) ^ index);
+  return iv;
+};
+const digestB64 = async (buf) => b64(await crypto.subtle.digest('SHA-256', buf));
+
 export class RelayClient {
-  constructor({ url, id, caPublicKey, onMessage, onPresence = () => {}, onUnsend = () => {}, ackTimeout = 5000 }) {
-    Object.assign(this, { url, id, caPublicKey, onMessage, onPresence, onUnsend, ackTimeout });
+  constructor({ url, id, caPublicKey, onMessage, onPresence = () => {}, onUnsend = () => {}, onLiveOffer = () => {}, onLiveComplete = () => {}, onLiveProgress = () => {}, onLiveFrame = () => {}, ackTimeout = 5000 }) {
+    Object.assign(this, { url, id, caPublicKey, onMessage, onPresence, onUnsend, onLiveOffer, onLiveComplete, onLiveProgress, onLiveFrame, ackTimeout });
+    this.liveMeta = new Map(); this.livePending = new Map(); this.liveReceiving = new Map(); this.liveBlobs = new Map();
+    this.liveAckWaits = new Map(); this.liveAcceptWaits = new Map(); this.liveAcceptResults = new Map(); this.acked = new Set();
     this.online = new Set();
     this.waiting = new Map();   // mid -> resolve(delivered)
     this.keyWaits = new Map();  // peer -> resolve(pub)
@@ -198,7 +225,7 @@ export class RelayClient {
 
   connect() {
     const ws = (this.ws = new WebSocket(`${this.url}?id=${this.id}`));
-    ws.onmessage = (e) => e.data !== 'pong' && this.handle(JSON.parse(e.data));
+    ws.onmessage = (e) => { if (e.data === 'pong') return; if (typeof e.data !== 'string') return this.receiveLiveFrame(e.data).catch((err) => console.error('Bad live frame', err)); try { this.handle(JSON.parse(e.data)); } catch (err) { console.error('Bad relay frame', err); } };
     ws.onclose = (e) => {
       this.online.clear();
       for (const done of this.waiting.values()) done(false);
@@ -218,19 +245,37 @@ export class RelayClient {
     } else if (m.t === 'welcome') {
       this.online = new Set(m.online);
       this.flushAll();
+      for (const peer of this.online) this.flushLive(peer);
       this.onCall?.(m);
     } else if (m.t.startsWith('call-')) {
       this.onCall?.(m); // voice channel, handled by voice.js
     } else if (m.t === 'presence') {
       this.online[m.online ? 'add' : 'delete'](m.id);
       this.onPresence(m.id, m.online);
-      if (m.online) this.flush(m.id);
+      if (m.online) { this.flush(m.id); this.flushLive(m.id); }
     } else if (m.t === 'adminResult') {
       this.adminWaits.get(m.rid)?.(m);
     } else if (m.t === 'key') {
       this.keyWaits.get(m.to)?.(m.cert);
     } else if (m.t === 'ack') {
+      this.acked.add(m.mid);
       this.waiting.get(m.mid)?.(true);
+      this.liveAckWaits.get('msg:' + m.mid)?.();
+    } else if (m.t === 'liveOffer') {
+      this.onLiveOffer(m);
+    } else if (m.t === 'liveAccept') {
+      const waiter = this.liveAcceptWaits.get(m.sid);
+      if (waiter) waiter(m); else this.liveAcceptResults.set(m.sid, m);
+    } else if (m.t === 'liveAck') {
+      this.liveAckWaits.get(m.sid)?.(m.upto);
+    } else if (m.t === 'liveReject') {
+      const waiter = this.liveAcceptWaits.get(m.sid);
+      if (waiter) waiter(null); else this.liveAcceptResults.set(m.sid, null);
+    } else if (m.t === 'liveBroken') {
+      const pending = [...this.livePending.values()].find((x) => x.sid === m.sid);
+      if (pending) { pending.running = false; pending.sid = null; }
+    } else if (m.t === 'liveEnd') {
+      this.finishLiveReceive(m).catch((e) => console.error('Live video receive failed', e));
     } else if (m.t === 'offline') {
       this.online.delete(m.to);
       this.waiting.get(m.mid)?.(false);
@@ -243,6 +288,238 @@ export class RelayClient {
     } else if (m.t === 'msg') {
       this.inbox = this.inbox.then(() => this.receive(m)).catch(console.error);
     }
+  }
+
+
+  waitForAck(mid, timeout = 60000) {
+    if (this.acked.has(mid)) { this.acked.delete(mid); return Promise.resolve(true); }
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { this.liveAckWaits.delete('msg:' + mid); resolve(false); }, timeout);
+      this.liveAckWaits.set('msg:' + mid, () => { clearTimeout(timer); this.liveAckWaits.delete('msg:' + mid); resolve(true); });
+    });
+  }
+
+  flushLive(peer) {
+    for (const pending of this.livePending.values()) {
+      if (pending.to === peer && !pending.running) {
+        pending.running = true;
+        this.runLiveVideo(pending).catch((e) => {
+          pending.running = false;
+          pending.error = e.message;
+          console.error('Live video transfer paused', e);
+        });
+      }
+    }
+  }
+
+  async sendLiveVideo(to, file, onProgress = () => {}) {
+    if (!ID_RE.test(to) || to === this.id) throw new Error('Bad recipient');
+    if (!(file instanceof Blob) || !file.size) throw new Error('Choose a non-empty video');
+    if (file.size > MEDIA_LIMIT) throw new Error('Maximum file size is 20 MB');
+    if (mediaKind(file) !== 'video') throw new Error('Choose a video file');
+    if (this.ws?.readyState !== 1) throw new Error('Connect first');
+    const chunks = Math.ceil(file.size / MEDIA_CHUNK);
+    const rawKey = crypto.getRandomValues(new Uint8Array(32));
+    const baseIv = crypto.getRandomValues(new Uint8Array(12));
+    const meta = {
+      live: true, key: toB64Url(rawKey), iv: toB64Url(baseIv), name: file.name,
+      type: file.type || 'video/mp4', size: file.size,
+      sha256: await digestB64(await file.arrayBuffer()), chunks,
+    };
+    const mid = crypto.randomUUID();
+    const pending = { to, file, meta, mid, announced: false, running: false, sid: null, onProgress };
+    this.livePending.set(mid, pending);
+    if (this.online.has(to)) {
+      pending.running = true;
+      this.runLiveVideo(pending).catch((e) => { pending.running = false; pending.error = e.message; console.error('Live video transfer paused', e); });
+    }
+    return { ...meta, mid, queued: !this.online.has(to) };
+  }
+
+  async runLiveVideo(pending) {
+    const { to, file, meta, mid, onProgress } = pending;
+    if (!this.online.has(to) || this.ws?.readyState !== 1) { pending.running = false; return; }
+    if (!pending.announced) {
+      await this.send(to, LIVE_PREFIX + JSON.stringify(meta), mid);
+      pending.announced = true;
+    }
+    const delivered = await this.waitForAck(mid);
+    if (!delivered) { pending.running = false; return; }
+    const offered = await this.adminCall('liveOffer', {
+      to, mid, size: file.size, chunks: meta.chunks, resume: !!pending.sid,
+    }, 15000);
+    const sid = offered.sid;
+    pending.sid = sid;
+    const earlyAccept = this.liveAcceptResults.get(sid);
+    this.liveAcceptResults.delete(sid);
+    const accepted = earlyAccept !== undefined ? earlyAccept : await new Promise((resolve) => {
+      const timer = setTimeout(() => { this.liveAcceptWaits.delete(sid); resolve(null); }, 20000);
+      this.liveAcceptWaits.set(sid, (m) => { clearTimeout(timer); this.liveAcceptWaits.delete(sid); resolve(m); });
+    });
+    if (!accepted) throw new Error('Recipient did not accept the video');
+    const key = await crypto.subtle.importKey('raw', fromB64Url(meta.key), { name: 'AES-GCM' }, false, ['encrypt']);
+    const baseIv = fromB64Url(meta.iv);
+    for (let i = accepted.next || 0; i < meta.chunks; i++) {
+      const plain = await file.slice(i * MEDIA_CHUNK, Math.min(file.size, (i + 1) * MEDIA_CHUNK)).arrayBuffer();
+      const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: mediaIv(baseIv, i) }, key, plain);
+      const frame = new Uint8Array(9 + ct.byteLength);
+      const view = new DataView(frame.buffer);
+      view.setUint8(0, 1); view.setUint32(1, sid); view.setUint32(5, i);
+      frame.set(new Uint8Array(ct), 9);
+      if (this.ws?.readyState !== 1) throw new Error('Connection lost during video transfer');
+      const ackPromise = new Promise((resolve) => {
+        const timer = setTimeout(() => { this.liveAckWaits.delete(sid); resolve(null); }, 30000);
+        this.liveAckWaits.set(sid, (n) => { clearTimeout(timer); this.liveAckWaits.delete(sid); resolve(n); });
+      });
+      this.ws.send(frame.buffer);
+      const upto = await ackPromise;
+      if (upto !== i + 1) throw new Error('Video transfer paused; reconnect and retry');
+      onProgress({ direction: 'live-upload', done: i + 1, total: meta.chunks, percent: Math.round((i + 1) / meta.chunks * 100) });
+    }
+    this.emit({ t: 'liveEnd', sid, ok: true });
+    this.livePending.delete(mid);
+    pending.running = false;
+  }
+
+  async acceptLiveVideo(offer) {
+    const meta = this.liveMeta.get(offer.mid);
+    if (!meta || meta.from !== offer.from || !meta.live) throw new Error('Video metadata is missing or invalid');
+    const key = await crypto.subtle.importKey('raw', fromB64Url(meta.key), { name: 'AES-GCM' }, false, ['decrypt']);
+    this.liveReceiving.set(offer.sid, { meta, key, baseIv: fromB64Url(meta.iv), parts: [], next: 0 });
+    this.emit({ t: 'liveAccept', sid: offer.sid, next: 0 });
+  }
+
+  rejectLiveVideo(sid) { this.emit({ t: 'liveReject', sid }); }
+
+  async receiveLiveFrame(buf) {
+    if (!(buf instanceof ArrayBuffer) || buf.byteLength <= 9) return;
+    const view = new DataView(buf);
+    if (view.getUint8(0) !== 1) return;
+    const sid = view.getUint32(1), index = view.getUint32(5);
+    const r = this.liveReceiving.get(sid);
+    if (!r || index !== r.next || index >= r.meta.chunks) return;
+    const ct = buf.slice(9);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: mediaIv(r.baseIv, index) }, r.key, ct);
+    r.parts[index] = plain; r.next++;
+    this.onLiveProgress({ direction: 'live-download', done: r.next, total: r.meta.chunks, percent: Math.round(r.next / r.meta.chunks * 100) });
+    this.emit({ t: 'liveAck', sid, upto: r.next });
+  }
+
+  async finishLiveReceive(m) {
+    const r = this.liveReceiving.get(m.sid);
+    if (!r) return;
+    this.liveReceiving.delete(m.sid);
+    if (!m.ok || r.next !== r.meta.chunks) throw new Error('Video transfer was incomplete');
+    const blob = new Blob(r.parts, { type: r.meta.type || 'video/mp4' });
+    if (blob.size !== r.meta.size || await digestB64(await blob.arrayBuffer()) !== r.meta.sha256)
+      throw new Error('Video integrity verification failed');
+    this.liveBlobs.set(r.meta.mid, blob);
+    this.onLiveComplete(r.meta);
+  }
+
+  takeLiveVideo(mid) {
+    const blob = this.liveBlobs.get(mid);
+    if (blob) this.liveBlobs.delete(mid);
+    return blob || null;
+  }
+
+  mediaUrl() {
+    return this.url.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:').replace(/\/+$/, '');
+  }
+
+  async sendMedia(to, file, onProgress = () => {}) {
+    if (!ID_RE.test(to) || to === this.id) throw new Error('Bad recipient');
+    if (!(file instanceof Blob) || !file.size) throw new Error('Choose a non-empty file');
+    if (file.size > MEDIA_LIMIT) throw new Error('Files must be 20 MB or smaller');
+    const kind = mediaKind(file);
+    if (!kind) throw new Error('Unsupported file type');
+    if (kind === 'video') throw new Error('Video uses the live relay, not the stored-media endpoint');
+    if (this.ws?.readyState !== 1) throw new Error('Connect first');
+
+    const chunks = Math.ceil(file.size / MEDIA_CHUNK);
+    const cipherSize = file.size + chunks * 16;
+    const fingerprint = `${to}:${file.name}:${file.size}:${file.lastModified || 0}`;
+    let pending = await this.store.get('media-upload:' + fingerprint);
+    let offered;
+    if (pending) {
+      try {
+        offered = await this.adminCall('mediaResume', { tid: pending.tid });
+        pending.token = offered.token;
+      } catch {
+        pending = null;
+      }
+    }
+    if (!pending) {
+      offered = await this.adminCall('mediaOffer', { to, kind, size: cipherSize, chunks });
+      const rawKey = crypto.getRandomValues(new Uint8Array(32));
+      const baseIv = crypto.getRandomValues(new Uint8Array(12));
+      pending = {
+        tid: offered.tid, key: toB64Url(rawKey), iv: toB64Url(baseIv),
+        name: file.name, type: file.type || 'application/octet-stream',
+        size: file.size, sha256: await digestB64(await file.arrayBuffer()),
+        kind, chunks, fingerprint,
+      };
+      await this.store.set('media-upload:' + fingerprint, pending);
+      pending.token = offered.token;
+    }
+    const key = await crypto.subtle.importKey('raw', fromB64Url(pending.key), { name: 'AES-GCM' }, false, ['encrypt']);
+    const baseIv = fromB64Url(pending.iv);
+    const have = new Set((offered?.have || []).map((x) => x.i));
+    for (let i = 0; i < chunks; i++) {
+      if (have.has(i)) {
+        onProgress({ direction: 'upload', done: i + 1, total: chunks, percent: Math.round((i + 1) / chunks * 100), resumed: true });
+        continue;
+      }
+      const plain = await file.slice(i * MEDIA_CHUNK, Math.min(file.size, (i + 1) * MEDIA_CHUNK)).arrayBuffer();
+      const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: mediaIv(baseIv, i) }, key, plain);
+      const sum = await digestB64(ct);
+      const response = await fetch(`${this.mediaUrl()}/media/${pending.tid}/${i}`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${pending.token}`, 'Content-Type': 'application/octet-stream', 'X-Sha256': sum },
+        body: ct,
+      });
+      if (!response.ok) throw new Error(`Upload chunk ${i + 1} failed (${response.status})`);
+      onProgress({ direction: 'upload', done: i + 1, total: chunks, percent: Math.round((i + 1) / chunks * 100) });
+    }
+    await this.adminCall('mediaDone', { tid: pending.tid });
+    const meta = { ...pending };
+    delete meta.fingerprint;
+    delete meta.token;
+    const mid = await this.send(to, MEDIA_PREFIX + JSON.stringify(meta));
+    await this.store.del('media-upload:' + fingerprint);
+    return { ...meta, mid };
+  }
+
+  async downloadMedia(meta, onProgress = () => {}) {
+    if (!meta || typeof meta.tid !== 'string' || !/^[A-Za-z0-9_-]{22}$/.test(meta.tid))
+      throw new Error('Invalid attachment');
+    if (!Number.isSafeInteger(meta.size) || meta.size < 1 || meta.size > MEDIA_LIMIT ||
+        !Number.isSafeInteger(meta.chunks) || meta.chunks < 1 || meta.chunks > 80)
+      throw new Error('Attachment size or chunk count is invalid');
+    const info = await this.adminCall('mediaGet', { tid: meta.tid });
+    const key = await crypto.subtle.importKey('raw', fromB64Url(meta.key), { name: 'AES-GCM' }, false, ['decrypt']);
+    const baseIv = fromB64Url(meta.iv);
+    const parts = [];
+    for (let i = 0; i < info.chunks; i++) {
+      let ct = await this.store.get(`media-download:${meta.tid}:${i}`);
+      if (!ct) {
+        const response = await fetch(`${this.mediaUrl()}/media/${meta.tid}/${i}`, {
+          headers: { Authorization: `Bearer ${info.token}` },
+        });
+        if (!response.ok) throw new Error(`Download chunk ${i + 1} failed (${response.status})`);
+        ct = await response.arrayBuffer();
+        await this.store.set(`media-download:${meta.tid}:${i}`, ct);
+      }
+      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: mediaIv(baseIv, i) }, key, ct);
+      parts.push(plain);
+      onProgress({ direction: 'download', done: i + 1, total: info.chunks, percent: Math.round((i + 1) / info.chunks * 100) });
+    }
+    const blob = new Blob(parts, { type: meta.type || 'application/octet-stream' });
+    if (blob.size !== meta.size) throw new Error('File size verification failed');
+    if (await digestB64(await blob.arrayBuffer()) !== meta.sha256) throw new Error('File integrity check failed');
+    await this.adminCall('mediaAck', { tid: meta.tid });
+    for (let i = 0; i < info.chunks; i++) await this.store.del(`media-download:${meta.tid}:${i}`);
+    return blob;
   }
 
   adminCall(t, extra = {}, timeout = this.ackTimeout) {
@@ -294,10 +571,10 @@ export class RelayClient {
   }
 
   // Always save first, then deliver. Nothing is lost if the tab closes.
-  async send(to, text) {
+  async send(to, text, messageId = crypto.randomUUID()) {
     if (!ID_RE.test(to)) throw new Error('Bad recipient id');
     if (enc.encode(text).length > 32 * 1024) throw new Error('Message too large');
-    const mid = crypto.randomUUID();
+    const mid = messageId;
     const seq = String(Date.now()).padStart(15, '0') + String(this.count++).padStart(6, '0');
     await this.store.set(`out:${to}:${seq}`, { mid, ...(await seal(this.localKey, text, mid)) });
     this.flush(to);
@@ -344,6 +621,10 @@ export class RelayClient {
       const key = await this.sharedKey(m.from, m.cert);
       if (!key) return; // invalid sender certificate
       const text = await unseal(key, m, `${m.from}|${this.id}|${m.mid}`);
+      if (text.startsWith(LIVE_PREFIX)) {
+        try { this.liveMeta.set(m.mid, { ...JSON.parse(text.slice(LIVE_PREFIX.length)), from: m.from, mid: m.mid }); }
+        catch { /* the UI will display an invalid attachment warning */ }
+      }
       await this.onMessage({ from: m.from, text, mid: m.mid });
       await this.store.set(seen, 1);
     }

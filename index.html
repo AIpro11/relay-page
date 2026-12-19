@@ -58,12 +58,13 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 #peer{display:flex;gap:10px;align-items:center;min-width:0}
 #peer .av{width:40px;height:40px;border:2px solid var(--wa,#a23cf0)}
-#composer{position:relative;align-items:center}
+#composer{position:relative;align-items:center}#attachBtn{width:42px;flex:none;padding:0;height:48px;font-size:25px} .attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment small{overflow-wrap:anywhere}
 #composer .field{flex:1;display:flex;align-items:center;background:var(--soft);border-radius:18px;min-width:0}
 #composer .field textarea{flex:1;min-width:0;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;-webkit-appearance:none;appearance:none;margin:0;padding:14px 8px 14px 20px;font-size:17px;line-height:24px;height:52px;max-height:144px;overflow-y:auto;resize:none;border-radius:0;-webkit-tap-highlight-color:transparent}
 #composer .field textarea:focus{outline:0!important;border:0!important;box-shadow:none!important}
 #composer{align-items:flex-end}
 #composer #send{align-self:flex-end;height:52px}
+#attachBtn:disabled{opacity:.32;filter:grayscale(1);cursor:not-allowed;pointer-events:none}
 #composer .field{border-radius:28px!important;min-height:52px;align-items:flex-end}
 #composer #gifBtn{align-self:flex-end;margin-bottom:11px!important;height:auto!important;background:transparent!important;box-shadow:none!important;filter:none!important;text-shadow:none!important}
 #composer #gifBtn{width:auto;margin:0 12px 0 8px;padding:3px 7px;flex:none;background:none;color:#fff;border:2.5px solid #fff;border-radius:8px;font-weight:900;font-size:14px;line-height:17px;letter-spacing:.2px;box-shadow:none}
@@ -240,7 +241,7 @@ body.wall #replyBar #replyX{background:none!important;border:0!important;color:#
 <header><button id="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><span id="peer"></span><button id="voice2" type="button" aria-label="Voice channel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A15 15 0 014 5a1 1 0 011-1z"/></svg></button><button id="more" type="button" aria-label="Block or ignore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button></header>
 <div class="scroll" id="msgs"></div>
 <div id="replyBar" hidden><div id="replyBody"><b id="replyWho"></b><span id="replyText"></span></div><button id="replyX" type="button" aria-label="Cancel reply">✕</button></div>
-<footer id="composer"><div class="field"><textarea id="text" rows="1" placeholder="Message..." style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button></div><button id="send">Send</button></footer>
+<footer id="composer"><button id="attachBtn" type="button" aria-label="Attach a file">＋</button><input id="attachFile" type="file" hidden accept="image/*,audio/*,.pdf,.txt,.md,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.rtf,.odt,.ods,.mp4,.webm,.mov"><div class="field"><textarea id="text" rows="1" placeholder="Message..." style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button></div><button id="send">Send</button></footer>
 <div id="ro" hidden></div>
 </section>
 
@@ -290,7 +291,7 @@ body.wall #replyBar #replyX{background:none!important;border:0!important;color:#
 <button id="cx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Cancel</span></button></div></div>
 
 <script type="module">
-import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=2';
+import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=3';
 import { createVoice } from './voice.js?v=9';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
@@ -536,6 +537,9 @@ function drawList() {
 }
 function drawComposer() {
   const mode = chats[open]?.mode;
+  const peerOnline = !!open && !!device?.online.has(open);
+  $('attachBtn').disabled = !peerOnline || !!mode;
+  $('attachBtn').title = peerOnline ? 'Attach a file' : 'Recipient is offline';
   $('composer').hidden = !!mode; $('ro').hidden = !mode;
   if (mode) emojiText($('ro'), (mode === 'blocked' ? '🚫 You blocked ' : '🔇 You ignored ') + label(open) + ' · read only');
   if (mode) replyTo = null;
@@ -640,6 +644,33 @@ function bubble(m) {
   let box;
   const gif = !m.unsent && parseGifMessage(m.text); // validated again on every render
   if (m.unsent) box = el('div', out + ' unsent', 'This message was unsent');
+  else if (m.attachment) {
+    box = el('div', out + ' attachment');
+    box.append(...quote(m), el('b', '', '📎 ' + m.attachment.name));
+    box.append(el('small', '', `${(m.attachment.size / 1048576).toFixed(2)} MB · ${m.attachment.kind}`));
+    if (!m.out) {
+      const live = !!m.attachment.live;
+      const b = el('button', '', live ? (m.attachment.ready ? 'Save video' : 'Waiting for video…') : 'Download / open');
+      b.disabled = live && !m.attachment.ready;
+      b.onclick = async (e) => {
+        e.stopPropagation();
+        b.disabled = true; b.textContent = live ? 'Preparing…' : 'Downloading…';
+        try {
+          const blob = live
+            ? device.takeLiveVideo(m.attachment.mid)
+            : await device.downloadMedia(m.attachment, (p) => { b.textContent = `Downloading ${p.percent}%`; });
+          if (!blob) throw new Error('The video is no longer available in this session');
+          const url = URL.createObjectURL(blob);
+          const a = Object.assign(document.createElement('a'), { href: url, download: m.attachment.name });
+          document.body.append(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+          b.textContent = 'Saved';
+        } catch (err) { b.disabled = false; b.textContent = 'Retry'; log('Attachment: ' + err.message); }
+      };
+      box.append(b);
+    } else box.append(el('small', '', m.attachment.live ? 'Live relay · no server storage' : 'Sent securely'));
+    box.append(el('small', '', tick.trim()));
+  }
   else if (gif) {
     box = el('div', out + ' gifmsg');
     box.append(...quote(m), renderGif(gif, () => { $('msgs').scrollTop = $('msgs').scrollHeight; }), el('small', '', tick.trim()));
@@ -718,6 +749,18 @@ const make = () => {
     onMessage: (m) => {
       if (chats[m.from]?.mode) return;
       if (m.text.startsWith(PFP)) return gotKey_(m.from, m.text.slice(PFP.length));
+      if (m.text.startsWith('\u0001media:')) {
+        try {
+          const attachment = JSON.parse(m.text.slice('\u0001media:'.length));
+          return add(m.from, '', false, undefined, { id: m.mid, attachment });
+        } catch { return add(m.from, 'Unsupported or damaged attachment', false, undefined, { id: m.mid }); }
+      }
+      if (m.text.startsWith('\u0001live:')) {
+        try {
+          const attachment = { ...JSON.parse(m.text.slice('\u0001live:'.length)), live: true, mid: m.mid, from: m.from, ready: false };
+          return add(m.from, '', false, undefined, { id: m.mid, attachment });
+        } catch { return add(m.from, 'Unsupported or damaged video', false, undefined, { id: m.mid }); }
+      }
       if (m.text.startsWith(STATUS)) {
         (people.status ??= {})[m.from] = clean(m.text.slice(STATUS.length));
         drawList();
@@ -733,8 +776,22 @@ const make = () => {
       drawList(); if (open === m.from) { drawPeer(); drawComposer(); }
       return save();
     },
-    onPresence: (id, online) => { drawList(); if (online) { tell(id); shareKey(id); shareStatus(id); } },
+    onPresence: (id, online) => { drawList(); if (open === id) drawComposer(); if (online) { tell(id); shareKey(id); shareStatus(id); } },
     onUnsend: (m) => unsent(m.from, m.mid),
+    onLiveOffer: (offer) => {
+      const meta = device.liveMeta.get(offer.mid);
+      if (!meta || !window.confirm(`${offer.from} wants to send you a video: ${meta.name}. Accept?`)) {
+        device.rejectLiveVideo(offer.sid);
+        return;
+      }
+      device.acceptLiveVideo(offer).catch((e) => log('Video error: ' + e.message));
+    },
+    onLiveProgress: (p) => log(`Receiving video: ${p.percent}%`),
+    onLiveComplete: (meta) => {
+      const item = chats[meta.from]?.msgs.find((x) => x.id === meta.mid);
+      if (item?.attachment) { item.attachment.ready = true; save(); if (open === meta.from) drawChat(); }
+      log(`Video received: ${meta.name}. Tap Save video to keep it on this device.`);
+    },
   });
   voice.attach(device);
   return device;
@@ -925,6 +982,35 @@ on('send', async () => {
   if (replyTo === reply) clearReply();
   $('text').value = ''; syncGif();
 });
+on('attachBtn', () => {
+  if (!device?.online.has(open)) { drawComposer(); return; }
+  if (!vault) throw new Error('Join first in Settings');
+  if (!open || chats[open]?.mode) throw new Error('Open an available chat first');
+  $('attachFile').click();
+});
+$('attachFile').onchange = async () => {
+  const file = $('attachFile').files[0];
+  if (!file) return;
+  const to = open;
+  try {
+    if (!vault || !to || chats[to]?.mode || !device?.online.has(to)) throw new Error('Recipient must be online to upload a file');
+    if (file.size > 20 * 1024 * 1024) throw new Error('Maximum file size is 20 MB');
+    if ((file.type || '').startsWith('video/')) {
+      log(`Preparing live video: ${file.name}…`);
+      const meta = await device.sendLiveVideo(to, file, (p) => log(`Sending video ${file.name}: ${p.percent}%`));
+      friendData(); people.friends[to] = 1; shareKey(to); shareStatus(to); save();
+      add(to, '', true, meta.mid, { id: meta.mid, attachment: meta });
+      log(meta.queued ? `Video queued locally. It will start when ${to} is online.` : `Live video transfer started: ${file.name}`);
+    } else {
+      log(`Encrypting and sending ${file.name}…`);
+      const meta = await device.sendMedia(to, file, (p) => log(`Uploading ${file.name}: ${p.percent}%`));
+      friendData(); people.friends[to] = 1; shareKey(to); shareStatus(to); save();
+      add(to, '', true, meta.mid, { id: meta.mid, attachment: meta });
+      log(`Sent ${file.name}`);
+    }
+  } catch (e) { log('Attachment error: ' + e.message); }
+  finally { $('attachFile').value = ''; }
+};
 // The GIF button only exists while something is being typed; the typed text becomes the first search
 const grow = () => { const t = $('text'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 144) + 'px'; };
 const syncGif = () => { grow(); $('gifBtn').hidden = !$('text').value.trim() || !!chats[open]?.mode; };
