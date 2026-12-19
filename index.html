@@ -248,7 +248,7 @@ body.wall #replyBar #replyX{background:none!important;border:0!important;color:#
 <header><button id="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><span id="peer"></span><button id="voice2" type="button" aria-label="Voice channel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A15 15 0 014 5a1 1 0 011-1z"/></svg></button><button id="more" type="button" aria-label="Block or ignore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button></header>
 <div class="scroll" id="msgs"></div>
 <div id="replyBar" hidden><div id="replyBody"><b id="replyWho"></b><span id="replyText"></span></div><button id="replyX" type="button" aria-label="Cancel reply">✕</button></div>
-<footer id="composer"><input id="attachFile" type="file" hidden accept="image/*,audio/*,.pdf,.txt,.md,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.rtf,.odt,.ods,.mp4,.webm,.mov"><div class="field"><button id="attachBtn" type="button" aria-label="Attach a file" title="Recipient is offline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="text" rows="1" placeholder="Message..." style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button></div><button id="send" type="button" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.8 13.2M21 3l-6.5 18-3.7-7.8L3 9.5 21 3z"/></svg></button></footer>
+<footer id="composer"><input id="attachFile" type="file" hidden><div class="field"><button id="attachBtn" type="button" aria-label="Attach a file" title="Recipient is offline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="text" rows="1" placeholder="Message..." style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button></div><button id="send" type="button" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.8 13.2M21 3l-6.5 18-3.7-7.8L3 9.5 21 3z"/></svg></button></footer>
 <div id="ro" hidden></div>
 </section>
 
@@ -312,6 +312,16 @@ const el = (tag, cls, text = '') => { const e = document.createElement(tag); e.c
 // first visible character (a whole emoji, flag or family counts as one)
 const initial = (s) => (Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(String(s))][0]?.segment : [...String(s)][0] || '?').toUpperCase();
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+// Small in-page question. window.confirm() is silently blocked in many phone browsers and installed apps.
+const askYesNo = (text, yes) => new Promise((done) => {
+  const box = el('div', '');
+  box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:99;display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:#14122a;color:#fff;box-shadow:0 8px 30px #0008;font-size:15px';
+  const msg = el('span', '', text); msg.style.flex = '1';
+  const mk = (label, v, bg) => { const b = el('button', '', label); b.style.cssText = `width:auto;margin:0;padding:8px 14px;border-radius:12px;background:${bg};color:#fff`; b.onclick = () => { box.remove(); done(v); }; return b; };
+  box.append(msg, mk('Decline', false, '#ffffff22'), mk(yes, true, '#7c3aed'));
+  document.body.append(box);
+  setTimeout(() => { if (box.isConnected) { box.remove(); done(false); } }, 60000);
+});
 const log = (s) => { $('log').prepend(el('div', '', s)); $('banner').textContent = s; };
 const RELAY_URL = 'wss://private-relay.arjitnandi6.workers.dev';
 const fields = ['pub', 'name'];
@@ -657,7 +667,7 @@ function bubble(m) {
     box.append(el('small', '', `${(m.attachment.size / 1048576).toFixed(2)} MB · ${m.attachment.kind}`));
     if (!m.out) {
       const live = !!m.attachment.live;
-      const b = el('button', '', live ? (m.attachment.ready ? 'Save video' : 'Waiting for video…') : 'Download / open');
+      const b = el('button', '', live ? (m.attachment.ready ? 'Save' : 'Waiting for file…') : 'Download / open');
       b.disabled = live && !m.attachment.ready;
       b.onclick = async (e) => {
         e.stopPropagation();
@@ -666,7 +676,7 @@ function bubble(m) {
           const blob = live
             ? device.takeLiveVideo(m.attachment.mid)
             : await device.downloadMedia(m.attachment, (p) => { b.textContent = `Downloading ${p.percent}%`; });
-          if (!blob) throw new Error('The video is no longer available in this session');
+          if (!blob) throw new Error('The file is no longer available in this session. Ask them to send it again.');
           const url = URL.createObjectURL(blob);
           const a = Object.assign(document.createElement('a'), { href: url, download: m.attachment.name });
           document.body.append(a); a.click(); a.remove();
@@ -766,7 +776,7 @@ const make = () => {
         try {
           const attachment = { ...JSON.parse(m.text.slice('\u0001live:'.length)), live: true, mid: m.mid, from: m.from, ready: false };
           return add(m.from, '', false, undefined, { id: m.mid, attachment });
-        } catch { return add(m.from, 'Unsupported or damaged video', false, undefined, { id: m.mid }); }
+        } catch { return add(m.from, 'Unsupported or damaged file', false, undefined, { id: m.mid }); }
       }
       if (m.text.startsWith(STATUS)) {
         (people.status ??= {})[m.from] = clean(m.text.slice(STATUS.length));
@@ -787,17 +797,19 @@ const make = () => {
     onUnsend: (m) => unsent(m.from, m.mid),
     onLiveOffer: (offer) => {
       const meta = device.liveMeta.get(offer.mid);
-      if (!meta || !window.confirm(`${offer.from} wants to send you a video: ${meta.name}. Accept?`)) {
-        device.rejectLiveVideo(offer.sid);
-        return;
-      }
-      device.acceptLiveVideo(offer).catch((e) => log('Video error: ' + e.message));
+      if (!meta) { device.rejectLiveVideo(offer.sid); return; }
+      const small = (meta.kind === 'image' || meta.kind === 'audio') && meta.size <= 8 * 1048576;
+      const what = meta.kind === 'video' ? 'a video' : meta.kind === 'image' ? 'a photo' : 'a file';
+      (small ? Promise.resolve(true) : askYesNo(`${offer.from} wants to send you ${what}: ${meta.name} (${(meta.size / 1048576).toFixed(1)} MB)`, 'Accept')).then((yes) => {
+        if (!yes) return device.rejectLiveVideo(offer.sid);
+        device.acceptLiveVideo(offer).catch((e) => log('Transfer error: ' + e.message));
+      });
     },
-    onLiveProgress: (p) => log(`Receiving video: ${p.percent}%`),
+    onLiveProgress: (p) => log(`Receiving: ${p.percent}%`),
     onLiveComplete: (meta) => {
       const item = chats[meta.from]?.msgs.find((x) => x.id === meta.mid);
       if (item?.attachment) { item.attachment.ready = true; save(); if (open === meta.from) drawChat(); }
-      log(`Video received: ${meta.name}. Tap Save video to keep it on this device.`);
+      log(`Received ${meta.name}. Tap Save to keep it on this device.`);
     },
   });
   voice.attach(device);
@@ -1001,20 +1013,12 @@ $('attachFile').onchange = async () => {
   const to = open;
   try {
     if (!vault || !to || chats[to]?.mode || !device?.online.has(to)) throw new Error('Recipient must be online to upload a file');
-    if (file.size > 20 * 1024 * 1024) throw new Error('Maximum file size is 20 MB');
-    if ((file.type || '').startsWith('video/')) {
-      log(`Preparing live video: ${file.name}…`);
-      const meta = await device.sendLiveVideo(to, file, (p) => log(`Sending video ${file.name}: ${p.percent}%`));
-      friendData(); people.friends[to] = 1; shareKey(to); shareStatus(to); save();
-      add(to, '', true, meta.mid, { id: meta.mid, attachment: meta });
-      log(meta.queued ? `Video queued locally. It will start when ${to} is online.` : `Live video transfer started: ${file.name}`);
-    } else {
-      log(`Encrypting and sending ${file.name}…`);
-      const meta = await device.sendMedia(to, file, (p) => log(`Uploading ${file.name}: ${p.percent}%`));
-      friendData(); people.friends[to] = 1; shareKey(to); shareStatus(to); save();
-      add(to, '', true, meta.mid, { id: meta.mid, attachment: meta });
-      log(`Sent ${file.name}`);
-    }
+    if (file.size > 64 * 1024 * 1024) throw new Error('Maximum file size is 64 MB');
+    log(`Preparing ${file.name}…`);
+    const meta = await device.sendLiveVideo(to, file, (p) => log(`Sending ${file.name}: ${p.percent}%`)); // live relay: any file, nothing stored on the server
+    friendData(); people.friends[to] = 1; shareKey(to); shareStatus(to); save();
+    add(to, '', true, meta.mid, { id: meta.mid, attachment: meta });
+    log(meta.queued ? `${file.name} is queued. It will start when ${to} is online.` : `Waiting for ${to} to accept ${file.name}…`);
   } catch (e) { log('Attachment error: ' + e.message); }
   finally { $('attachFile').value = ''; }
 };
