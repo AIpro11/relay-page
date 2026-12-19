@@ -110,8 +110,10 @@ const unseal = async (key, box, aad) => dec.decode(await crypto.subtle.decrypt(
 
 
 const MEDIA_PREFIX = '\u0001media:';
+const LIVE_PREFIX = '\u0001live:'; // was never defined: every incoming message crashed in receive() and live transfers could not start
 const MEDIA_LIMIT = 20 * 1024 * 1024;
 const MEDIA_CHUNK = 256 * 1024;
+const LIVE_LIMIT = 64 * 1024 * 1024; // live relay: nothing is stored on the server, but both phones hold the whole file in memory
 const toB64Url = (buf) => b64(buf);
 const fromB64Url = (s) => unb64(s);
 const mediaKind = (file) => {
@@ -120,6 +122,7 @@ const mediaKind = (file) => {
   if (type.startsWith('image/')) return 'image';
   if (type.startsWith('audio/')) return 'audio';
   const ext = file.name.toLowerCase().split('.').pop();
+  if (['mp4','m4v','mov','webm','mkv','3gp','avi'].includes(ext)) return 'video'; // some phones give no MIME type
   if (['png','jpg','jpeg','gif','webp','avif','bmp','svg'].includes(ext)) return 'image';
   if (['mp3','wav','ogg','m4a','aac','flac','opus'].includes(ext)) return 'audio';
   if (['pdf','txt','md','doc','docx','xls','xlsx','ppt','pptx','csv','rtf','odt','ods'].includes(ext)) return 'document';
@@ -312,18 +315,18 @@ export class RelayClient {
     }
   }
 
+  // Any file (video, photo, audio, document, zip...) goes through the live relay: encrypted here, forwarded, never stored
   async sendLiveVideo(to, file, onProgress = () => {}) {
     if (!ID_RE.test(to) || to === this.id) throw new Error('Bad recipient');
-    if (!(file instanceof Blob) || !file.size) throw new Error('Choose a non-empty video');
-    if (file.size > MEDIA_LIMIT) throw new Error('Maximum file size is 20 MB');
-    if (mediaKind(file) !== 'video') throw new Error('Choose a video file');
+    if (!(file instanceof Blob) || !file.size) throw new Error('Choose a non-empty file');
+    if (file.size > LIVE_LIMIT) throw new Error(`Maximum file size is ${LIVE_LIMIT / 1048576} MB`);
     if (this.ws?.readyState !== 1) throw new Error('Connect first');
     const chunks = Math.ceil(file.size / MEDIA_CHUNK);
     const rawKey = crypto.getRandomValues(new Uint8Array(32));
     const baseIv = crypto.getRandomValues(new Uint8Array(12));
     const meta = {
-      live: true, key: toB64Url(rawKey), iv: toB64Url(baseIv), name: file.name,
-      type: file.type || 'video/mp4', size: file.size,
+      live: true, key: toB64Url(rawKey), iv: toB64Url(baseIv), name: file.name || 'file',
+      type: file.type || 'application/octet-stream', kind: mediaKind(file) || 'file', size: file.size,
       sha256: await digestB64(await file.arrayBuffer()), chunks,
     };
     const mid = crypto.randomUUID();
@@ -353,10 +356,10 @@ export class RelayClient {
     const earlyAccept = this.liveAcceptResults.get(sid);
     this.liveAcceptResults.delete(sid);
     const accepted = earlyAccept !== undefined ? earlyAccept : await new Promise((resolve) => {
-      const timer = setTimeout(() => { this.liveAcceptWaits.delete(sid); resolve(null); }, 20000);
+      const timer = setTimeout(() => { this.liveAcceptWaits.delete(sid); resolve(null); }, 90000); // the other person has to tap Accept
       this.liveAcceptWaits.set(sid, (m) => { clearTimeout(timer); this.liveAcceptWaits.delete(sid); resolve(m); });
     });
-    if (!accepted) throw new Error('Recipient did not accept the video');
+    if (!accepted) throw new Error('Recipient did not accept the file');
     const key = await crypto.subtle.importKey('raw', fromB64Url(meta.key), { name: 'AES-GCM' }, false, ['encrypt']);
     const baseIv = fromB64Url(meta.iv);
     for (let i = accepted.next || 0; i < meta.chunks; i++) {
@@ -366,14 +369,14 @@ export class RelayClient {
       const view = new DataView(frame.buffer);
       view.setUint8(0, 1); view.setUint32(1, sid); view.setUint32(5, i);
       frame.set(new Uint8Array(ct), 9);
-      if (this.ws?.readyState !== 1) throw new Error('Connection lost during video transfer');
+      if (this.ws?.readyState !== 1) throw new Error('Connection lost during transfer');
       const ackPromise = new Promise((resolve) => {
         const timer = setTimeout(() => { this.liveAckWaits.delete(sid); resolve(null); }, 30000);
         this.liveAckWaits.set(sid, (n) => { clearTimeout(timer); this.liveAckWaits.delete(sid); resolve(n); });
       });
       this.ws.send(frame.buffer);
       const upto = await ackPromise;
-      if (upto !== i + 1) throw new Error('Video transfer paused; reconnect and retry');
+      if (upto !== i + 1) throw new Error('Transfer paused; reconnect and retry');
       onProgress({ direction: 'live-upload', done: i + 1, total: meta.chunks, percent: Math.round((i + 1) / meta.chunks * 100) });
     }
     this.emit({ t: 'liveEnd', sid, ok: true });
@@ -383,7 +386,7 @@ export class RelayClient {
 
   async acceptLiveVideo(offer) {
     const meta = this.liveMeta.get(offer.mid);
-    if (!meta || meta.from !== offer.from || !meta.live) throw new Error('Video metadata is missing or invalid');
+    if (!meta || meta.from !== offer.from || !meta.live) throw new Error('File details are missing or invalid');
     const key = await crypto.subtle.importKey('raw', fromB64Url(meta.key), { name: 'AES-GCM' }, false, ['decrypt']);
     this.liveReceiving.set(offer.sid, { meta, key, baseIv: fromB64Url(meta.iv), parts: [], next: 0 });
     this.emit({ t: 'liveAccept', sid: offer.sid, next: 0 });
@@ -409,10 +412,10 @@ export class RelayClient {
     const r = this.liveReceiving.get(m.sid);
     if (!r) return;
     this.liveReceiving.delete(m.sid);
-    if (!m.ok || r.next !== r.meta.chunks) throw new Error('Video transfer was incomplete');
-    const blob = new Blob(r.parts, { type: r.meta.type || 'video/mp4' });
+    if (!m.ok || r.next !== r.meta.chunks) throw new Error('Transfer was incomplete');
+    const blob = new Blob(r.parts, { type: r.meta.type || 'application/octet-stream' });
     if (blob.size !== r.meta.size || await digestB64(await blob.arrayBuffer()) !== r.meta.sha256)
-      throw new Error('Video integrity verification failed');
+      throw new Error('Integrity check failed');
     this.liveBlobs.set(r.meta.mid, blob);
     this.onLiveComplete(r.meta);
   }
