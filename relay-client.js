@@ -228,8 +228,10 @@ export class RelayClient {
 
   connect() {
     const ws = (this.ws = new WebSocket(`${this.url}?id=${this.id}`));
+    ws.binaryType = 'arraybuffer'; // default is Blob, which receiveLiveFrame ignores, so file chunks were dropped
     ws.onmessage = (e) => { if (e.data === 'pong') return; if (typeof e.data !== 'string') return this.receiveLiveFrame(e.data).catch((err) => console.error('Bad live frame', err)); try { this.handle(JSON.parse(e.data)); } catch (err) { console.error('Bad relay frame', err); } };
     ws.onclose = (e) => {
+      if (this.ws !== ws) return; // a replaced socket must not wipe the new connection's state
       this.online.clear();
       for (const done of this.waiting.values()) done(false);
       this.onCall?.({ t: 'offline' });
