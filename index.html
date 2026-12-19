@@ -75,9 +75,9 @@ body.wall #composer{--cf:#fff;--cbg:#100f22b8;--cline:#ffffff26}
 #composer #gifBtn[hidden]{display:none}
 @keyframes gifpop{from{opacity:0;transform:translateX(8px) scale(.85)}}
 /* Send: purple gradient disc with a violet ring; flies off when pressed */
-#composer #send{position:relative;flex:none;display:grid;place-items:center;width:58px;height:58px;margin:0;padding:0;border:3px solid #b05cf2;border-radius:50%;background:linear-gradient(150deg,#2f3aa6 0%,#5a2bb4 55%,#7a2fc8 100%);color:#fff;box-shadow:0 0 0 0 #a855f700,0 4px 18px #5b21b655;transition:transform .18s cubic-bezier(.3,1.6,.5,1),box-shadow .3s}
-#composer #send svg{width:28px;height:28px;stroke-width:2.2;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
-#composer #send::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:3px solid #c77dff;opacity:0;pointer-events:none}
+#composer #send{position:relative;flex:none;display:grid;place-items:center;width:50px;height:50px;margin:0;padding:0;border:0;border-radius:50%;background:linear-gradient(150deg,#2f3aa6 0%,#5a2bb4 55%,#7a2fc8 100%);color:#fff;box-shadow:0 0 0 0 #a855f700,0 4px 18px #5b21b655;transition:transform .18s cubic-bezier(.3,1.6,.5,1),box-shadow .3s}
+#composer #send svg{width:24px;height:24px;stroke-width:2.2;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+#composer #send::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #c77dff;opacity:0;pointer-events:none}
 #composer:has(#text:not(:placeholder-shown)) #send{animation:sendBreath 2.4s ease-in-out infinite}
 #composer:has(#text:not(:placeholder-shown)) #send svg{transform:rotate(-8deg) scale(1.06)}
 @keyframes sendBreath{0%,100%{box-shadow:0 0 0 0 #a855f700,0 4px 18px #7c3aed66}50%{box-shadow:0 0 0 7px #a855f726,0 4px 26px #a855f7aa}}
@@ -89,7 +89,7 @@ body.wall #composer{--cf:#fff;--cbg:#100f22b8;--cline:#ffffff26}
 @keyframes sendRing{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.9)}}
 @keyframes planeFly{0%{transform:translate(0,0) rotate(-8deg)}45%{transform:translate(34px,-34px) rotate(-8deg);opacity:0}46%{transform:translate(-34px,34px) rotate(-8deg);opacity:0}100%{transform:translate(0,0) rotate(0);opacity:1}}
 #composer #send:focus-visible{outline:0;box-shadow:0 0 0 4px #a855f744}
-@media(max-width:360px){#composer{gap:8px;padding-left:8px;padding-right:8px}#composer .field{padding:5px}#composer #attachBtn{width:40px;height:40px}#composer #send{width:54px;height:54px}}
+@media(max-width:360px){#composer{gap:8px;padding-left:8px;padding-right:8px}#composer .field{padding:5px}#composer #attachBtn{width:40px;height:40px}#composer #send{width:46px;height:46px}}
 @media(prefers-reduced-motion:reduce){#composer *,#composer ::after{transition:none!important;animation:none!important}}
 }
 
