@@ -59,16 +59,18 @@ header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;st
 #peer{display:flex;gap:10px;align-items:center;min-width:0}
 #peer .av{width:40px;height:40px;border:2px solid var(--wa,#a23cf0)}
 .attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment button.attachment-save{align-self:flex-start;background:var(--me);color:#fff;border:1px solid color-mix(in srgb,var(--me) 75%,#000);font-weight:650;box-shadow:0 2px 8px color-mix(in srgb,var(--me) 22%,transparent)}.attachment button.attachment-save:disabled{opacity:.65}.attachment small{overflow-wrap:anywhere}.attachment .pv{display:block;max-width:100%;max-height:280px;border-radius:12px;background:#0006;object-fit:contain}.attachment img.pv{cursor:zoom-in}.attachment audio.pv{width:100%;min-width:220px;max-height:none;background:none;border-radius:20px}
-.voice-bubble{display:flex;align-items:center;gap:12px;width:min(100%,340px);min-width:230px;padding:10px 12px;border-radius:24px;background:color-mix(in srgb,currentColor 9%,transparent);color:inherit}
+.voice-attachment{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.voice-bubble{display:flex;align-items:center;gap:12px;width:100%;min-width:0;max-width:100%;box-sizing:border-box;padding:8px 2px;border-radius:16px;background:transparent;color:inherit}
 .voice-bubble .vb-play{flex:none;display:grid;place-items:center;width:46px;height:46px;margin:0;padding:0;border:0;border-radius:50%;background:var(--me);color:#fff}
 .voice-bubble .vb-play svg{width:21px;height:21px;fill:currentColor;stroke:none}
-.voice-bubble .vb-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
-.voice-bubble .vb-wave{display:flex;align-items:center;justify-content:space-between;gap:3px;height:34px;min-width:0;overflow:hidden}
-.voice-bubble .vb-wave i{display:block;flex:1;min-width:2px;max-width:5px;height:var(--bar);border-radius:5px;background:currentColor;opacity:.48}
+.voice-bubble .vb-main{flex:1 1 0%;width:0;min-width:0;display:flex;flex-direction:column;gap:6px}
+.voice-bubble .vb-wave{display:flex;align-items:center;justify-content:space-between;gap:3px;width:100%;height:36px;min-width:0;overflow:hidden}
+.voice-bubble .vb-wave i{display:block;flex:1 1 0;min-width:2px;max-width:5px;height:var(--bar);border-radius:5px;background:currentColor;opacity:.48}
 .voice-bubble .vb-wave i.done{opacity:1;background:var(--me)}
-.voice-bubble .vb-meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-variant-numeric:tabular-nums;opacity:.72}
+.voice-bubble .vb-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;font-size:12px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;opacity:.78}
+.voice-bubble .vb-meta span{display:block;flex:none;white-space:nowrap}
 .voice-bubble audio{display:none}
-body.wall .voice-bubble{background:#ffffff17;border:1px solid #ffffff22}
+body.wall .voice-bubble{background:transparent;border:0}
 body.wall .voice-bubble .vb-play{background:linear-gradient(135deg,var(--wd1,#46218f),var(--wd2,#5028dc));color:#fff}
 .voice-bubble .vb-play:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .voice-bubble .vb-play:active{transform:scale(.94)}.edited{opacity:.65;font-size:11px;margin-left:5px}
@@ -996,11 +998,13 @@ function bubbleBase(m) {
   const gif = !m.unsent && parseGifMessage(m.text); // validated again on every render
   if (m.unsent) box = el('div', out + ' unsent', 'This message was unsent');
   else if (m.attachment) {
-    box = el('div', out + ' attachment');
-    box.append(...quote(m), el('b', '', '📎 ' + m.attachment.name));
+    const isAudio = m.attachment.kind === 'audio';
+    box = el('div', out + ' attachment' + (isAudio ? ' voice-attachment' : ''));
+    box.append(...quote(m));
     const pv = previewFor(m.attachment);
+    if (!isAudio) box.append(el('b', '', '📎 ' + m.attachment.name));
     if (pv) box.append(pv);
-    box.append(el('small', '', `${(m.attachment.size / 1048576).toFixed(2)} MB · ${m.attachment.kind}`));
+    if (!isAudio) box.append(el('small', '', (m.attachment.size / 1048576).toFixed(2) + ' MB · ' + m.attachment.kind));
     if (!m.out) {
       const live = !!m.attachment.live;
       const b = el('button', 'attachment-save', live ? (m.attachment.ready ? 'Save' : 'Waiting for file…') : 'Download / open');
@@ -1011,7 +1015,7 @@ function bubbleBase(m) {
         try {
           const blob = live
             ? ((await loadFile(m.attachment.mid)) || device.takeLiveVideo(m.attachment.mid))
-            : await device.downloadMedia(m.attachment, (p) => { b.textContent = `Downloading ${p.percent}%`; });
+            : await device.downloadMedia(m.attachment, (p) => { b.textContent = 'Downloading ' + p.percent + '%'; });
           if (!blob) throw new Error('The file is no longer available in this session. Ask them to send it again.');
           const url = URL.createObjectURL(blob);
           const a = Object.assign(document.createElement('a'), { href: url, download: m.attachment.name });
@@ -1021,8 +1025,8 @@ function bubbleBase(m) {
         } catch (err) { b.disabled = false; b.textContent = 'Retry'; log('Attachment: ' + err.message); }
       };
       box.append(b);
-    } else box.append(el('small', '', m.attachment.live ? 'Live relay · no server storage' : 'Sent securely'));
-    box.append(el('small', '', tick.trim()));
+    } else if (!isAudio) box.append(el('small', '', m.attachment.live ? 'Live relay · no server storage' : 'Sent securely'));
+    if (!isAudio) box.append(el('small', '', tick.trim()));
   }
   else if (gif) {
     box = el('div', out + ' gifmsg');
