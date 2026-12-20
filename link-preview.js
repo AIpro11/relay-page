@@ -83,6 +83,7 @@ a.lp,.lp-link{cursor:pointer}
 .lp-frame{width:min(100vw,900px);aspect-ratio:16/9;background:#000}
 .lp-frame.tall{width:auto;height:min(92dvh,900px);aspect-ratio:9/16;max-width:100vw}
 .lp-frame iframe{display:block;width:100%;height:100%;border:0}
+.lp-unmute{position:absolute;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);width:auto;margin:0;padding:10px 18px;border:0;border-radius:22px;background:#000a;color:#fff;font-size:15px;cursor:pointer}
 .lp-close{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:#ffffff26;color:#fff;font-size:22px;line-height:44px;text-align:center;cursor:pointer}
 `;
 function injectCss() {
@@ -130,29 +131,54 @@ export function createLinkPreview({ endpoint = '' } = {}) {
       .catch(() => ({})));
   };
 
-  // ── Full-screen YouTube player ──
-  let overlay = null;
-  function closePlayer() { overlay?.remove(); overlay = null; document.removeEventListener('keydown', onKey); }
+  // ── Full-screen YouTube player: starts by itself; if the browser refuses sound, it starts muted with an unmute button ──
+  const YT_ORIGIN = 'https://www.youtube-nocookie.com';
+  let overlay = null, stopPlayer = () => {};
+  function closePlayer() { stopPlayer(); stopPlayer = () => {}; overlay?.remove(); overlay = null; document.removeEventListener('keydown', onKey); }
   function onKey(e) { if (e.key === 'Escape') closePlayer(); }
   function play(yt) {
     closePlayer();
     const frame = node('span', 'lp-frame' + (yt.short ? ' tall' : ''));
-    const q = new URLSearchParams({ autoplay: '1', playsinline: '1', rel: '0' });
+    const q = new URLSearchParams({ autoplay: '1', playsinline: '1', rel: '0', enablejsapi: '1' });
     if (yt.start) q.set('start', String(yt.start));
-    const f = Object.assign(document.createElement('iframe'), {
-      src: `https://www.youtube-nocookie.com/embed/${yt.id}?${q}`,
-      title: 'YouTube video', allowFullscreen: true, referrerPolicy: 'strict-origin-when-cross-origin',
-    });
-    f.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+    if (/^https?:$/.test(location.protocol)) q.set('origin', location.origin);
+    const f = document.createElement('iframe');
+    f.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen'); // before src, so autoplay is allowed from the start
+    Object.assign(f, { title: 'YouTube video', allowFullscreen: true, referrerPolicy: 'strict-origin-when-cross-origin', src: `${YT_ORIGIN}/embed/${yt.id}?${q}` });
     frame.append(f);
     const close = Object.assign(node('button', 'lp-close', '✕'), { type: 'button' });
     close.setAttribute('aria-label', 'Close video');
     close.onclick = closePlayer;
-    overlay = node('span', 'lp-overlay');
-    overlay.append(frame, close);
-    overlay.onclick = (e) => { if (e.target === overlay) closePlayer(); };
-    document.body.append(overlay);
+    const mine = overlay = node('span', 'lp-overlay');
+    mine.append(frame, close);
+    mine.onclick = (e) => { if (e.target === mine) closePlayer(); };
+    document.body.append(mine);
     document.addEventListener('keydown', onKey);
+
+    // Talk to the player so it plays at once instead of waiting on YouTube's own play button
+    const post = (m) => { try { f.contentWindow.postMessage(JSON.stringify(m), YT_ORIGIN); } catch { /* player not ready yet */ } };
+    const cmd = (func, args = []) => post({ event: 'command', func, args });
+    let ready = false, playing = false, timer = 0;
+    const onMsg = (e) => {
+      if (e.source !== f.contentWindow) return;
+      let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
+      if (!ready) { ready = true; cmd('playVideo'); } // the player has just woken up: ask again
+      if ((d?.event === 'onStateChange' ? d.info : d?.info?.playerState) === 1) playing = true;
+    };
+    window.addEventListener('message', onMsg);
+    f.addEventListener('load', () => {
+      post({ event: 'listening', id: 1, channel: 'widget' });
+      cmd('addEventListener', ['onStateChange']);
+      cmd('playVideo');
+      timer = setTimeout(() => { // still not playing: the browser blocks sound-on autoplay, so start muted
+        if (overlay !== mine || playing) return;
+        cmd('mute'); cmd('playVideo');
+        const b = Object.assign(node('button', 'lp-unmute', '🔇 Tap to unmute'), { type: 'button' });
+        b.onclick = () => { cmd('unMute'); cmd('setVolume', [100]); b.remove(); };
+        mine.append(b);
+      }, 1800);
+    });
+    stopPlayer = () => { clearTimeout(timer); window.removeEventListener('message', onMsg); };
   }
 
   // ── Cards ──
