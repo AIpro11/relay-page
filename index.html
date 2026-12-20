@@ -59,10 +59,14 @@ header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;st
 #peer{display:flex;gap:10px;align-items:center;min-width:0}
 #peer .av{width:40px;height:40px;border:2px solid var(--wa,#a23cf0)}
 .attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment button.attachment-save{align-self:flex-start;background:var(--me);color:#fff;border:1px solid color-mix(in srgb,var(--me) 75%,#000);font-weight:650;box-shadow:0 2px 8px color-mix(in srgb,var(--me) 22%,transparent)}.attachment button.attachment-save:disabled{opacity:.65}.attachment small{overflow-wrap:anywhere}.attachment .pv{display:block;max-width:100%;max-height:280px;border-radius:12px;background:#0006;object-fit:contain}.attachment img.pv{cursor:zoom-in}.attachment audio.pv{width:100%;min-width:220px;max-height:none;background:none;border-radius:20px}.edited{opacity:.65;font-size:11px;margin-left:5px}
-.rxs{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
-.rxs .pinmark{font-size:13px;opacity:.85;line-height:1.7}
-.rx{padding:1px 8px;border-radius:12px;font-size:14px;line-height:1.55;cursor:pointer;background:#8882;border:1px solid #8884}
-.rx.mine{background:color-mix(in srgb,var(--wa,#8b5cf6) 38%,transparent);border-color:var(--wa,#8b5cf6)}
+#msgs div:is(.hasrx,.haspin){position:relative}
+#msgs div.hasrx{margin-bottom:20px}
+.rxs{position:absolute;bottom:-14px;left:10px;z-index:1;display:flex;gap:2px;padding:1px 7px;border-radius:15px;background:#fff;color:#111;box-shadow:0 1px 5px #0006;white-space:nowrap}
+.out>.rxs{left:auto;right:10px}
+.rxs.mine{box-shadow:0 0 0 2px var(--wa,#8b5cf6),0 1px 5px #0006}
+.rx{padding:0 2px;font-size:15px;line-height:1.55;cursor:pointer}
+.pinmark{position:absolute;top:-9px;right:10px;z-index:1;font-size:13px;line-height:1;filter:drop-shadow(0 1px 2px #0008)}
+.out>.pinmark{right:auto;left:10px}
 @keyframes pinFlash{0%,100%{box-shadow:0 0 0 0 transparent}30%{box-shadow:0 0 0 3px var(--wa,#8b5cf6)}}
 #msgs .flash{animation:pinFlash 1.2s ease-out}
 #pinBar{display:flex;align-items:center;gap:10px;margin:6px 10px 0;padding:8px 12px;border-radius:16px;background:var(--soft);cursor:pointer;border-left:4px solid var(--wa,#8b5cf6);min-width:0}
@@ -73,9 +77,21 @@ header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;st
 #pinText{font-size:14px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.wall #pinBar{background:#12112699;color:#fff;border:1px solid #ffffff26;border-left:4px solid var(--wa,#8b5cf6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 body.wall #pinTitle{color:var(--wa,#c98bff)}
-#moSheet .mo-rx{display:flex;gap:6px;padding:0 0 4px}
+#moSheet .mo-rx{display:flex;gap:6px;padding:0 0 4px;overflow-x:auto;touch-action:pan-x;overscroll-behavior-x:contain;scrollbar-width:none}
+#moSheet .mo-rx::-webkit-scrollbar{display:none}
+#moSheet .mo-e.plus{position:sticky;right:0;font-size:28px;font-weight:300;background:#1c1a44;border-color:color-mix(in srgb,var(--wa,#8b5cf6) 55%,transparent)}
+#moSheet .mo-pk{display:none}
+#moSheet .mo-card.picking .mo-pk{display:block}
+#moSheet .mo-card.picking :is(.mo-head,.mo-rx,.mo-list){display:none}
+#moSheet .mo-ph{display:flex;align-items:center;gap:12px;padding:0 4px 8px}
+#moSheet .mo-ph b{font-size:19px;font-weight:600}
+#moSheet .mo-pb{flex:none;width:40px;height:40px;margin:0;padding:0;border-radius:50%;font-size:26px;line-height:1;color:#fff;background:color-mix(in srgb,#fff 8%,#11102a);border:0}
+#moSheet .mo-pg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;max-height:min(48vh,360px);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+#moSheet .mo-pg h4{grid-column:1/-1;margin:10px 4px 2px;font-size:13px;font-weight:600;opacity:.7}
+#moSheet .mo-pe{height:46px;margin:0;padding:0;font-size:26px;line-height:1;background:none;border:0;border-radius:12px;color:#fff}
+#moSheet .mo-pe:active{background:#ffffff22}
 #moSheet .mo-rx[hidden]{display:none}
-#moSheet .mo-e{flex:1;min-width:0;height:50px;margin:0;padding:0;border-radius:25px;font-size:25px;line-height:1;background:color-mix(in srgb,#fff 6%,#11102a);border:1.5px solid transparent;color:#fff}
+#moSheet .mo-e{flex:none;width:52px;height:50px;margin:0;padding:0;border-radius:25px;font-size:25px;line-height:1;background:color-mix(in srgb,#fff 6%,#11102a);border:1.5px solid transparent;color:#fff}
 #moSheet .mo-e.on{border-color:var(--wa,#8b5cf6);background:color-mix(in srgb,var(--wa,#8b5cf6) 28%,#11102a)}
 #moSheet .mo-e:active{transform:scale(.92)}
 #composer #micBtn{flex:none;align-self:flex-end;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--cf);transition:transform .15s,opacity .2s}
@@ -1490,19 +1506,31 @@ const MO = {
 };
 const moSvg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${MO[k]}</svg>`;
 const moRoot = Object.assign(document.createElement('div'), { id: 'moSheet', hidden: true });
-moRoot.innerHTML = `<div class="mo-card"><i class="mo-grip"></i><div class="mo-head"><span class="mo-ic">${moSvg('chat')}</span><div><b>Message Options</b><small>Choose an action for this message</small></div></div><div class="mo-rx" hidden></div><div class="mo-list"></div></div>`;
+moRoot.innerHTML = `<div class="mo-card"><i class="mo-grip"></i><div class="mo-head"><span class="mo-ic">${moSvg('chat')}</span><div><b>Message Options</b><small>Choose an action for this message</small></div></div><div class="mo-rx" hidden></div><div class="mo-pk"><div class="mo-ph"><button type="button" class="mo-pb" aria-label="Back">‹</button><b>More reactions</b></div><div class="mo-pg"></div></div><div class="mo-list"></div></div>`;
 document.body.append(moRoot);
 const moCard = moRoot.firstElementChild;
+for (const sel of ['.mo-rx', '.mo-pg']) moCard.querySelector(sel).addEventListener('pointerdown', (e) => e.stopPropagation()); // scrolling must not drag the sheet
+moCard.querySelector('.mo-pb').onclick = () => moCard.classList.remove('picking');
 let moClosing = false;
 function moOpen(actions, rx = null) {
   const row = moCard.querySelector('.mo-rx');
   row.hidden = !rx;
-  row.replaceChildren(...(rx ? QUICK.map((e) => {
-    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'mo-e' + (rx.current === e ? ' on' : ''), textContent: e });
-    b.setAttribute('aria-label', 'React ' + e);
-    b.onclick = () => { moClose(); rx.pick(e); };
-    return b;
-  }) : []));
+  moCard.classList.remove('picking');
+  row.replaceChildren(...(rx ? [
+    ...quickList(rx.current).map((e) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'mo-e' + (rx.current === e ? ' on' : ''), textContent: e });
+      b.setAttribute('aria-label', 'React ' + e);
+      b.onclick = () => { moClose(); rx.pick(e); };
+      return b;
+    }),
+    (() => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'mo-e plus', textContent: '+' });
+      b.setAttribute('aria-label', 'More reactions');
+      b.onclick = () => openPicker(rx);
+      return b;
+    })(),
+  ] : []));
+  row.scrollLeft = 0;
   const list = moCard.querySelector('.mo-list');
   list.replaceChildren(...[...actions, { label: 'Cancel', icon: 'x', cancel: true }].map((a, i) => {
     const btn = Object.assign(document.createElement('button'), { type: 'button' });
@@ -1642,6 +1670,12 @@ async function editMessage(to, m, text) {
 }
 // ── Reactions and pinned messages: both travel as small encrypted messages, like edits ──
 const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏'], MAX_PINS = 10;
+const RX_SETS = [
+  ['Smileys', '😀 😃 😄 😁 😆 😅 😂 🤣 🙂 😉 😊 😇 🥰 😍 🤩 😘 😋 😜 🤪 😎 🤓 🥳 😏 😒 😞 😔 😕 🙁 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 🤗 🤔 🤭 🤫 😶 😐 😑 😬 🙄 😯 😮 😲 🥱 😴 🤤 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕'.split(' ')],
+  ['Gestures', '👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ 👏 🙌 🤝 🙏 💪 👋 🤚 ✋ 🖖 ✍️ 🤳 👀 🧠'.split(' ')],
+  ['Hearts and symbols', '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💯 💢 💥 💫 💦 🔥 ✨ ⭐ 🌟 ⚡ ✅ ❌ ❓ ❗'.split(' ')],
+  ['Fun', '🎉 🎊 🎁 🏆 🥇 🎯 🎮 🎵 🎶 ☕ 🍕 🍔 🍟 🍿 🍦 🍺 🍻 🥂 🚀 🌈 🌙 ☀️ 🐶 🐱 🐼 🦊 🐵 🙈 🙉 🙊 💩 👻 💀 🤖 👽'.split(' ')],
+];
 const msgId = (m) => m.mid || m.id; // the id both devices know the message by
 const isEmoji = (e) => typeof e === 'string' && e.length <= 16 && /^(?=.*\p{Extended_Pictographic})[\p{Extended_Pictographic}\u200d\ufe0f\u{1F3FB}-\u{1F3FF}]+$/u.test(e);
 const findMsg = (to, m) => chats[to]?.msgs.find((x) => x === m || (msgId(x) && msgId(x) === msgId(m)));
@@ -1650,12 +1684,42 @@ function setRx(m, who, e) { // who: 'me' or 'them'. One reaction per person per 
   if (e) rx[who] = e; else delete rx[who];
   if (Object.keys(rx).length) m.rx = rx; else delete m.rx;
 }
+// The quick row learns from what you pick: your most used reactions come first, the usual six fill the rest
+const usedRx = () => Object.entries(people.rxUse || {}).filter(([e]) => isEmoji(e)).sort((a, b) => b[1].n - a[1].n || b[1].t - a[1].t).map(([e]) => e);
+function quickList(current) {
+  const list = [...new Set([...usedRx().slice(0, 10), ...QUICK])].slice(0, 16);
+  if (current && !list.includes(current)) list.unshift(current);
+  return list;
+}
+function bumpRx(e) {
+  const u = (people.rxUse ??= {});
+  u[e] = { n: (u[e]?.n || 0) + 1, t: Date.now() };
+  const keys = Object.keys(u);
+  if (keys.length > 60) for (const k of keys.sort((a, b) => u[a].t - u[b].t).slice(0, keys.length - 60)) delete u[k];
+}
+function openPicker(rx) { // the + button: every emoji we offer, your frequent ones first
+  const used = usedRx().slice(0, 14);
+  const sections = [...(used.length ? [['Frequently used', used]] : []), ...RX_SETS];
+  const grid = moCard.querySelector('.mo-pg');
+  grid.replaceChildren(...sections.flatMap(([title, list]) => [
+    Object.assign(document.createElement('h4'), { textContent: title }),
+    ...list.map((e) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'mo-pe', textContent: e });
+      b.setAttribute('aria-label', 'React ' + e);
+      b.onclick = () => { moClose(); rx.pick(e); };
+      return b;
+    }),
+  ]));
+  grid.scrollTop = 0;
+  moCard.classList.add('picking');
+}
 async function react(to, m, emoji) {
   const cur = findMsg(to, m);
   if (!cur || cur.unsent || !msgId(cur) || !isEmoji(emoji)) return;
   const next = cur.rx?.me === emoji ? '' : emoji; // tapping your own reaction again removes it
   await device.send(to, REACT + JSON.stringify({ i: msgId(cur), e: next }));
   setRx(cur, 'me', next);
+  if (next) bumpRx(next);
   if (open === to) drawChat(true);
   await save();
 }
@@ -1694,21 +1758,22 @@ $('pinBar').onclick = () => { // jump to the shown pin, then show the next one
   pinIdx = (pinIdx + 1) % list.length; drawPins();
 };
 $('pinBar').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('pinBar').click(); } };
-function decorate(box, m) { // reaction chips and the pin mark under a message
+function decorate(box, m) { // reaction badge on the bottom edge of the bubble, pin mark on the top edge
   box.dataset.mid = msgId(m) || '';
   if (m.unsent) return box;
   const mine = m.rx?.me, theirs = m.rx?.them;
-  if (!mine && !theirs && !m.pinned) return box;
-  const row = el('span', 'rxs');
-  if (m.pinned) row.append(el('span', 'pinmark', '📌'));
+  if (m.pinned) { box.classList.add('haspin'); box.append(el('span', 'pinmark', '📌')); }
+  if (!mine && !theirs) return box;
+  box.classList.add('hasrx');
+  const badge = el('span', 'rxs' + (mine ? ' mine' : ''));
   const counts = new Map();
   for (const e of [mine, theirs]) if (e) counts.set(e, (counts.get(e) || 0) + 1);
   for (const [e, n] of counts) {
-    const chip = el('span', 'rx' + (e === mine ? ' mine' : ''), n > 1 ? `${e} ${n}` : e);
+    const chip = el('span', 'rx', n > 1 ? `${e} ${n}` : e);
     chip.onclick = (ev) => { ev.stopPropagation(); react(open, m, e).catch((err) => log('Error: ' + err.message)); };
-    row.append(chip);
+    badge.append(chip);
   }
-  box.append(row);
+  box.append(badge);
   return box;
 }
 function drawReply() {
