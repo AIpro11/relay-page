@@ -1,8 +1,8 @@
-# Spaghetti chat
+# Spaghetti Chat
 
 Private messaging. Secure connections. Real-time communication.
 
-Spaghet chat is a privacy-focused messaging application built around encrypted communication, device-based authentication, real-time messaging, file sharing, voice messages, and group voice calls.
+Spaghetti Chat is a privacy-focused messaging application built around encrypted communication, device-based authentication, real-time messaging, file sharing, voice messages, and group voice calls.
 
 It uses a modular JavaScript frontend and a WebSocket relay running on Cloudflare Workers and Durable Objects. Encryption and key management stay on the client side. The server only relays ciphertext.
 
@@ -19,6 +19,8 @@ It uses a modular JavaScript frontend and a WebSocket relay running on Cloudflar
 - Replies (swipe a message or use the menu).
 - **Edit** your own text messages (within 6 hours). Edited messages show an "edited" label on both devices.
 - Copy, delete for me, and unsend for everyone (within 6 hours).
+- **Reactions:** hold a message and pick from a row you can scroll sideways, or tap + for more than 900 emojis in categories (smileys, people, hearts, animals, food, sports, travel, objects, clothes, flags), with tabs to jump between them and a search button to find one by name. The row learns your favorites and shows the ones you use most first. Each person has one reaction per message, shown as a small badge on the bottom edge of the bubble. Tap your own reaction to remove it.
+- **Pinned messages:** pin up to 10 messages per chat, for both of you. A bar at the top of the chat shows the latest pin, and tapping it jumps to the message and moves on to the next pin. Pinned messages are kept when old messages are cleaned up.
 - Online and offline presence.
 - Blocking and ignoring users.
 
@@ -98,7 +100,7 @@ It does see:
 ## Architecture
 
 ```
-Relay
+Spaghetti Chat
 │
 ├── Frontend (public)
 │   ├── index.html
@@ -143,7 +145,7 @@ The server handles connections, authentication and routing. Encryption and decry
 | SHA-256 | Hashing and integrity checks |
 | Web Crypto API | Browser cryptographic operations |
 
-**Security note:** Relay uses client-side encryption, but its current design should not be considered independently audited or equivalent to a mature end-to-end encryption protocol with forward secrecy.
+**Security note:** Spaghetti Chat uses client-side encryption, but its current design should not be considered independently audited or equivalent to a mature end-to-end encryption protocol with forward secrecy.
 
 ---
 
@@ -168,12 +170,12 @@ Browsers and GitHub Pages cache scripts. After changing `relay-client.js`, bump 
 
 ## Current limitations
 
-Relay is actively evolving. Some areas still need work:
+Spaghetti Chat is actively evolving. Some areas still need work:
 
 - Live transfers need both devices online with the page open. A transfer that is interrupted must be resent.
 - Voice messages need the recipient to be online.
 - Files received before they were stored in the browser cannot be recovered after a reload.
-- Only text messages can be edited. A friend on an older version of the page sees an edit as a raw message.
+- Only text messages can be edited. A friend on an older version of the page sees an edit, a reaction or a pin as a raw message.
 - Fully automatic upload resumption and durable transfer recovery across application restarts.
 - Forward secrecy through a ratcheting key protocol.
 - Further security auditing.
@@ -192,4 +194,5 @@ Relay is actively evolving. Some areas still need work:
 ---
 
 ## Development status
-spaghetti chat is an actively developed project. Features and architecture may change as development continues.
+
+Spaghetti Chat is an actively developed project. Features and architecture may change as development continues.
