@@ -392,7 +392,9 @@ body.wall #msgs .rx.mine{
   border-color:var(--wa,#c98bff);
 }
 #msgs .rx.rxadd,body.wall #msgs .rx.rxadd{ /* the grey "add a reaction" button at the end of the row */
-  background:color-mix(in srgb,var(--fg) 12%,var(--soft));
+  background:#e4e4e8b3; /* light grey, slightly see-through, so the dark face shows on every theme */
+  -webkit-backdrop-filter:blur(6px);
+  backdrop-filter:blur(6px);
   border-color:transparent;
   box-shadow:none;
   padding:3px 9px;
@@ -2106,7 +2108,7 @@ function decorate(box, m) { // reaction badge on the bottom edge of the bubble, 
   }
   const add = el('span', 'rx rxadd'); // opens the same reaction menu as a long press
   add.setAttribute('aria-label', 'Add reaction');
-  add.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".75"/><circle cx="8.6" cy="10" r="1.5" fill="#fff"/><circle cx="15.4" cy="10" r="1.5" fill="#fff"/><path d="M7.5 14c1 2 2.6 3 4.5 3s3.5-1 4.5-3" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>';
+  add.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#4a4a54"/><circle cx="8.6" cy="10" r="1.5" fill="#fff"/><circle cx="15.4" cy="10" r="1.5" fill="#fff"/><path d="M7.5 14c1 2 2.6 3 4.5 3s3.5-1 4.5-3" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>';
   add.onclick = (ev) => { ev.stopPropagation(); openMenu(m); };
   badge.append(add);
   box.append(badge);
