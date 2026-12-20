@@ -58,25 +58,10 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 #peer{display:flex;gap:10px;align-items:center;min-width:0}
 #peer .av{width:40px;height:40px;border:2px solid var(--wa,#a23cf0)}
-.attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment button.attachment-save{align-self:flex-start;background:var(--me);color:#fff;border:1px solid color-mix(in srgb,var(--me) 75%,#000);font-weight:650;box-shadow:0 2px 8px color-mix(in srgb,var(--me) 22%,transparent)}.attachment button.attachment-save:disabled{opacity:.65}.attachment small{overflow-wrap:anywhere}.attachment .pv{display:block;max-width:100%;max-height:280px;border-radius:12px;background:#0006;object-fit:contain}.attachment img.pv{cursor:zoom-in}.attachment audio.pv{width:100%;min-width:220px;max-height:none;background:none;border-radius:20px}
-.voice-attachment{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
-.voice-bubble{display:flex;align-items:center;gap:12px;width:100%;min-width:0;max-width:100%;box-sizing:border-box;padding:8px 2px;border-radius:16px;background:transparent;color:inherit}
-.voice-bubble .vb-play{flex:none;display:grid;place-items:center;width:46px;height:46px;margin:0;padding:0;border:0;border-radius:50%;background:var(--me);color:#fff}
-.voice-bubble .vb-play svg{width:21px;height:21px;fill:currentColor;stroke:none}
-.voice-bubble .vb-main{flex:1 1 0%;width:0;min-width:0;display:flex;flex-direction:column;gap:6px}
-.voice-bubble .vb-wave{display:flex;align-items:center;justify-content:space-between;gap:3px;width:100%;height:36px;min-width:0;overflow:hidden}
-.voice-bubble .vb-wave i{display:block;flex:1 1 0;min-width:2px;max-width:5px;height:var(--bar);border-radius:5px;background:currentColor;opacity:.48}
-.voice-bubble .vb-wave i.done{opacity:1;background:var(--me)}
-.voice-bubble .vb-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;font-size:12px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;opacity:.78}
-.voice-bubble .vb-meta span{display:block;flex:none;white-space:nowrap}
-.voice-bubble audio{display:none}
-body.wall .voice-bubble{background:transparent;border:0}
-body.wall .voice-bubble .vb-play{background:linear-gradient(135deg,var(--wd1,#46218f),var(--wd2,#5028dc));color:#fff}
-.voice-bubble .vb-play:focus-visible{outline:2px solid currentColor;outline-offset:3px}
-.voice-bubble .vb-play:active{transform:scale(.94)}.edited{opacity:.65;font-size:11px;margin-left:5px}
+.attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment button.attachment-save{align-self:flex-start;background:var(--me);color:#fff;border:1px solid color-mix(in srgb,var(--me) 75%,#000);font-weight:650;box-shadow:0 2px 8px color-mix(in srgb,var(--me) 22%,transparent)}.attachment button.attachment-save:disabled{opacity:.65}.attachment small{overflow-wrap:anywhere}.attachment .pv{display:block;max-width:100%;max-height:280px;border-radius:12px;background:#0006;object-fit:contain}.attachment img.pv{cursor:zoom-in}.attachment audio.pv{width:100%;min-width:220px;max-height:none;background:none;border-radius:20px}.edited{opacity:.65;font-size:11px;margin-left:5px}
 #msgs div:is(.hasrx,.haspin){position:relative}
 #msgs div.hasrx{margin-bottom:20px}
-.rxs{position:absolute;bottom:-14px;left:10px;z-index:1;display:flex;gap:2px;padding:1px 7px;border-radius:15px;background:#fff;color:#111;box-shadow:0 1px 5px #0006;white-space:nowrap}
+.rxs{position:absolute;top:calc(100% - 14px);left:10px;z-index:1;display:flex;flex-wrap:wrap;gap:0 2px;max-width:calc(100% - 20px);padding:1px 7px;border-radius:15px;background:#fff;color:#111;box-shadow:0 1px 5px #0006;white-space:nowrap}
 .out>.rxs{left:auto;right:10px}
 .rxs.mine{box-shadow:0 0 0 2px var(--wa,#8b5cf6),0 1px 5px #0006}
 .rx{padding:0 2px;font-size:15px;line-height:1.55;cursor:pointer}
@@ -943,41 +928,8 @@ function previewFor(att) {
     node.src = url; node.alt = att.name || 'image'; node.loading = 'lazy';
     node.onclick = (e) => { e.stopPropagation(); lightbox(url); };
   } else if (audio) {
-    const wrap = el('div', 'voice-bubble');
-    const play = el('button', 'vb-play');
-    play.type = 'button'; play.setAttribute('aria-label', 'Play voice message');
-    const icon = (playing) => playing
-      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8c0-.8.9-1.3 1.6-.9l10 6.2a2.2 2.2 0 010 3.8l-10 6.2c-.7.4-1.6-.1-1.6-.9z"/></svg>';
-    play.innerHTML = icon(false);
-    const main = el('div', 'vb-main'), wave = el('div', 'vb-wave'), meta = el('div', 'vb-meta');
-    const current = el('span', '', '0:00'), duration = el('span', '', '0:00');
-    const bars = Array.from({length:32}, (_,i) => {
-      const bar = document.createElement('i');
-      bar.style.setProperty('--bar', (8 + ((i * 17 + 11) % 25)) + 'px');
-      wave.append(bar); return bar;
-    });
-    const player = document.createElement('audio');
-    player.src = url; player.preload = 'metadata';
-    const time = (v) => { if (!Number.isFinite(v)) return '0:00'; const n=Math.floor(v); return Math.floor(n/60)+':'+String(n%60).padStart(2,'0'); };
-    player.onloadedmetadata = () => { duration.textContent = time(player.duration); };
-    player.ontimeupdate = () => {
-      current.textContent = time(player.currentTime);
-      const progress = player.duration ? player.currentTime/player.duration : 0;
-      bars.forEach((bar,i) => bar.classList.toggle('done', i < progress*bars.length));
-    };
-    player.onplay = () => { play.innerHTML=icon(true); play.setAttribute('aria-label','Pause voice message'); };
-    player.onpause = () => { play.innerHTML=icon(false); play.setAttribute('aria-label','Play voice message'); };
-    player.onended = () => { player.currentTime=0; player.onpause(); };
-    play.onclick = (e) => { e.stopPropagation(); if(player.paused) player.play().catch(()=>{}); else player.pause(); };
-    wave.onclick = (e) => {
-      e.stopPropagation();
-      if (Number.isFinite(player.duration) && player.duration) player.currentTime=Math.max(0,Math.min(1,(e.offsetX/wave.clientWidth)))*player.duration;
-    };
-    wave.style.cursor='pointer';
-    meta.append(current,duration); main.append(wave,meta); wrap.append(play,main,player);
-    wrap.onclick = (e) => e.stopPropagation();
-    return wrap;
+    node.src = url; node.controls = true; node.preload = 'metadata';
+    node.onclick = (e) => e.stopPropagation();
   } else {
     node.src = url + '#t=0.001'; // shows the first frame as a cover, also on iPhone
     node.controls = true; node.playsInline = true; node.preload = 'metadata';
@@ -998,13 +950,11 @@ function bubbleBase(m) {
   const gif = !m.unsent && parseGifMessage(m.text); // validated again on every render
   if (m.unsent) box = el('div', out + ' unsent', 'This message was unsent');
   else if (m.attachment) {
-    const isAudio = m.attachment.kind === 'audio';
-    box = el('div', out + ' attachment' + (isAudio ? ' voice-attachment' : ''));
-    box.append(...quote(m));
+    box = el('div', out + ' attachment');
+    box.append(...quote(m), el('b', '', '📎 ' + m.attachment.name));
     const pv = previewFor(m.attachment);
-    if (!isAudio) box.append(el('b', '', '📎 ' + m.attachment.name));
     if (pv) box.append(pv);
-    if (!isAudio) box.append(el('small', '', (m.attachment.size / 1048576).toFixed(2) + ' MB · ' + m.attachment.kind));
+    box.append(el('small', '', `${(m.attachment.size / 1048576).toFixed(2)} MB · ${m.attachment.kind}`));
     if (!m.out) {
       const live = !!m.attachment.live;
       const b = el('button', 'attachment-save', live ? (m.attachment.ready ? 'Save' : 'Waiting for file…') : 'Download / open');
@@ -1015,7 +965,7 @@ function bubbleBase(m) {
         try {
           const blob = live
             ? ((await loadFile(m.attachment.mid)) || device.takeLiveVideo(m.attachment.mid))
-            : await device.downloadMedia(m.attachment, (p) => { b.textContent = 'Downloading ' + p.percent + '%'; });
+            : await device.downloadMedia(m.attachment, (p) => { b.textContent = `Downloading ${p.percent}%`; });
           if (!blob) throw new Error('The file is no longer available in this session. Ask them to send it again.');
           const url = URL.createObjectURL(blob);
           const a = Object.assign(document.createElement('a'), { href: url, download: m.attachment.name });
@@ -1025,8 +975,8 @@ function bubbleBase(m) {
         } catch (err) { b.disabled = false; b.textContent = 'Retry'; log('Attachment: ' + err.message); }
       };
       box.append(b);
-    } else if (!isAudio) box.append(el('small', '', m.attachment.live ? 'Live relay · no server storage' : 'Sent securely'));
-    if (!isAudio) box.append(el('small', '', tick.trim()));
+    } else box.append(el('small', '', m.attachment.live ? 'Live relay · no server storage' : 'Sent securely'));
+    box.append(el('small', '', tick.trim()));
   }
   else if (gif) {
     box = el('div', out + ' gifmsg');
@@ -1128,7 +1078,11 @@ const make = () => {
         try {
           const r = JSON.parse(m.text.slice(REACT.length));
           const x = typeof r.i === 'string' && (r.e === '' || isEmoji(r.e)) && chats[m.from]?.msgs.find((q) => msgId(q) === r.i && !q.unsent);
-          if (x) { setRx(x, 'them', r.e); if (open === m.from) drawChat(true); return save(); }
+          if (x) {
+            // new clients send the full list {es:[...]}; old clients send one emoji {e} (replaces everything)
+            const list = Array.isArray(r.es) ? r.es.filter(isEmoji) : (r.e ? [r.e] : []);
+            setRx(x, 'them', list); if (open === m.from) drawChat(true); return save();
+          }
         } catch { /* ignore a damaged reaction */ }
         return;
       }
@@ -1651,7 +1605,7 @@ function moOpen(actions, rx = null) {
   moCard.classList.remove('picking');
   row.replaceChildren(...(rx ? [
     ...quickList(rx.current).map((e) => {
-      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'mo-e' + (rx.current === e ? ' on' : ''), textContent: e });
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'mo-e' + (rx.current.includes(e) ? ' on' : ''), textContent: e });
       b.setAttribute('aria-label', 'React ' + e);
       b.onclick = () => { moClose(); rx.pick(e); };
       return b;
@@ -1710,7 +1664,7 @@ moRoot.onclick = (e) => e.target === moRoot && moClose();
 function openMenu(m) {
   if (chats[open]?.mode) return;
   const to = open, actions = [];
-  const rx = !m.unsent && msgId(m) ? { current: m.rx?.me, pick: (e) => react(to, m, e).catch((err) => log('Error: ' + err.message)) } : null;
+  const rx = !m.unsent && msgId(m) ? { current: rxList(m, 'me'), pick: (e) => react(to, m, e).catch((err) => log('Error: ' + err.message)) } : null;
   if (!m.unsent) {
     actions.push({ label: 'Reply', icon: 'reply', primary: true, run: () => setReply(m) });
     actions.push({ label: 'Copy', icon: 'copy', run: safe(() => copyText(m)) });
@@ -1822,16 +1776,19 @@ const RX_SETS = [
 const msgId = (m) => m.mid || m.id; // the id both devices know the message by
 const isEmoji = (e) => typeof e === 'string' && e.length <= 16 && /^(?=.*\p{Extended_Pictographic})[\p{Extended_Pictographic}\u200d\ufe0f\u{1F3FB}-\u{1F3FF}]+$/u.test(e);
 const findMsg = (to, m) => chats[to]?.msgs.find((x) => x === m || (msgId(x) && msgId(x) === msgId(m)));
-function setRx(m, who, e) { // who: 'me' or 'them'. One reaction per person per message
+const MAX_RX = 6; // reactions each person can put on one message
+const rxList = (m, who) => { const v = m.rx?.[who]; return Array.isArray(v) ? v : v ? [v] : []; }; // old chats stored one emoji as a string
+function setRx(m, who, list) { // who: 'me' or 'them'. Up to MAX_RX different reactions per person per message
   const rx = { ...(m.rx || {}) };
-  if (e) rx[who] = e; else delete rx[who];
+  const clean = [...new Set(list)].filter(isEmoji).slice(0, MAX_RX);
+  if (clean.length) rx[who] = clean; else delete rx[who];
   if (Object.keys(rx).length) m.rx = rx; else delete m.rx;
 }
 // The quick row learns from what you pick: your most used reactions come first, the usual six fill the rest
 const usedRx = () => Object.entries(people.rxUse || {}).filter(([e]) => isEmoji(e)).sort((a, b) => b[1].n - a[1].n || b[1].t - a[1].t).map(([e]) => e);
 function quickList(current) {
   const list = [...new Set([...usedRx().slice(0, 10), ...QUICK])].slice(0, 16);
-  if (current && !list.includes(current)) list.unshift(current);
+  for (const c of [...(current || [])].reverse()) if (!list.includes(c)) list.unshift(c);
   return list;
 }
 function bumpRx(e) {
@@ -2072,10 +2029,13 @@ function searchRx(q) { // null means no search: show all sections
 async function react(to, m, emoji) {
   const cur = findMsg(to, m);
   if (!cur || cur.unsent || !msgId(cur) || !isEmoji(emoji)) return;
-  const next = cur.rx?.me === emoji ? '' : emoji; // tapping your own reaction again removes it
-  await device.send(to, REACT + JSON.stringify({ i: msgId(cur), e: next }));
+  const mine = rxList(cur, 'me'), had = mine.includes(emoji);
+  if (!had && mine.length >= MAX_RX) throw new Error(`You can add up to ${MAX_RX} reactions to a message`);
+  const next = had ? mine.filter((x) => x !== emoji) : [...mine, emoji]; // tapping your own reaction again removes it
+  // es = full list (new clients); e = last one (old clients show it)
+  await device.send(to, REACT + JSON.stringify({ i: msgId(cur), e: next[next.length - 1] || '', es: next }));
   setRx(cur, 'me', next);
-  if (next) bumpRx(next);
+  if (!had) bumpRx(emoji);
   if (open === to) drawChat(true);
   await save();
 }
@@ -2117,19 +2077,21 @@ $('pinBar').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.pre
 function decorate(box, m) { // reaction badge on the bottom edge of the bubble, pin mark on the top edge
   box.dataset.mid = msgId(m) || '';
   if (m.unsent) return box;
-  const mine = m.rx?.me, theirs = m.rx?.them;
+  const mine = rxList(m, 'me'), theirs = rxList(m, 'them');
   if (m.pinned) { box.classList.add('haspin'); box.append(el('span', 'pinmark', '📌')); }
-  if (!mine && !theirs) return box;
+  if (!mine.length && !theirs.length) return box;
   box.classList.add('hasrx');
-  const badge = el('span', 'rxs' + (mine ? ' mine' : ''));
+  const badge = el('span', 'rxs' + (mine.length ? ' mine' : ''));
   const counts = new Map();
-  for (const e of [mine, theirs]) if (e) counts.set(e, (counts.get(e) || 0) + 1);
+  for (const e of [...mine, ...theirs]) counts.set(e, (counts.get(e) || 0) + 1);
   for (const [e, n] of counts) {
     const chip = el('span', 'rx', n > 1 ? `${e} ${n}` : e);
     chip.onclick = (ev) => { ev.stopPropagation(); react(open, m, e).catch((err) => log('Error: ' + err.message)); };
     badge.append(chip);
   }
   box.append(badge);
+  // the badge hangs below the bubble and may wrap onto several rows: make room for all of them
+  requestAnimationFrame(() => { if (badge.isConnected) box.style.marginBottom = Math.max(20, badge.offsetHeight + 6) + 'px'; });
   return box;
 }
 function drawReply() {
