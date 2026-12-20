@@ -456,6 +456,8 @@ import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
 import { createProfile } from './profile.js?v=10';
 import { richText, unbold, emojiText } from './rich.js?v=3';
+import { createLinkPreview } from './link-preview.js?v=1';
+const linkPreview = createLinkPreview({ endpoint: '' }); // set endpoint to your /preview Worker route for website titles and images (see link-preview.js)
 const REPLY = '\u0001reply:';
 const REACT = '\u0001react:'; // {i: message id, e: emoji or ''}
 const PIN = '\u0001pin:';     // {i: message id, p: 1 or 0}
@@ -987,6 +989,7 @@ function bubbleBase(m) {
     richText(box, m.text, { links: false }); // **bold** shows as bold
     if (m.edited) box.append(el('span', 'edited', 'edited'));
     box.append(document.createTextNode(tick));
+    linkPreview.attach(box, m.text); // website / YouTube card under the text
   }
   gesture(box, m);
   return box;
