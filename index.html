@@ -58,7 +58,20 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 #peer{display:flex;gap:10px;align-items:center;min-width:0}
 #peer .av{width:40px;height:40px;border:2px solid var(--wa,#a23cf0)}
-.attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment button.attachment-save{align-self:flex-start;background:var(--me);color:#fff;border:1px solid color-mix(in srgb,var(--me) 75%,#000);font-weight:650;box-shadow:0 2px 8px color-mix(in srgb,var(--me) 22%,transparent)}.attachment button.attachment-save:disabled{opacity:.65}.attachment small{overflow-wrap:anywhere}.attachment .pv{display:block;max-width:100%;max-height:280px;border-radius:12px;background:#0006;object-fit:contain}.attachment img.pv{cursor:zoom-in}.attachment audio.pv{width:100%;min-width:220px;max-height:none;background:none;border-radius:20px}.edited{opacity:.65;font-size:11px;margin-left:5px}
+.attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment button.attachment-save{align-self:flex-start;background:var(--me);color:#fff;border:1px solid color-mix(in srgb,var(--me) 75%,#000);font-weight:650;box-shadow:0 2px 8px color-mix(in srgb,var(--me) 22%,transparent)}.attachment button.attachment-save:disabled{opacity:.65}.attachment small{overflow-wrap:anywhere}.attachment .pv{display:block;max-width:100%;max-height:280px;border-radius:12px;background:#0006;object-fit:contain}.attachment img.pv{cursor:zoom-in}.attachment audio.pv{width:100%;min-width:220px;max-height:none;background:none;border-radius:20px}
+.voice-bubble{display:flex;align-items:center;gap:12px;width:min(100%,340px);min-width:230px;padding:10px 12px;border-radius:24px;background:color-mix(in srgb,currentColor 9%,transparent);color:inherit}
+.voice-bubble .vb-play{flex:none;display:grid;place-items:center;width:46px;height:46px;margin:0;padding:0;border:0;border-radius:50%;background:var(--me);color:#fff}
+.voice-bubble .vb-play svg{width:21px;height:21px;fill:currentColor;stroke:none}
+.voice-bubble .vb-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.voice-bubble .vb-wave{display:flex;align-items:center;justify-content:space-between;gap:3px;height:34px;min-width:0;overflow:hidden}
+.voice-bubble .vb-wave i{display:block;flex:1;min-width:2px;max-width:5px;height:var(--bar);border-radius:5px;background:currentColor;opacity:.48}
+.voice-bubble .vb-wave i.done{opacity:1;background:var(--me)}
+.voice-bubble .vb-meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-variant-numeric:tabular-nums;opacity:.72}
+.voice-bubble audio{display:none}
+body.wall .voice-bubble{background:#ffffff17;border:1px solid #ffffff22}
+body.wall .voice-bubble .vb-play{background:linear-gradient(135deg,var(--wd1,#46218f),var(--wd2,#5028dc));color:#fff}
+.voice-bubble .vb-play:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.voice-bubble .vb-play:active{transform:scale(.94)}.edited{opacity:.65;font-size:11px;margin-left:5px}
 #msgs div:is(.hasrx,.haspin){position:relative}
 #msgs div.hasrx{margin-bottom:20px}
 .rxs{position:absolute;bottom:-14px;left:10px;z-index:1;display:flex;gap:2px;padding:1px 7px;border-radius:15px;background:#fff;color:#111;box-shadow:0 1px 5px #0006;white-space:nowrap}
@@ -928,8 +941,41 @@ function previewFor(att) {
     node.src = url; node.alt = att.name || 'image'; node.loading = 'lazy';
     node.onclick = (e) => { e.stopPropagation(); lightbox(url); };
   } else if (audio) {
-    node.src = url; node.controls = true; node.preload = 'metadata';
-    node.onclick = (e) => e.stopPropagation();
+    const wrap = el('div', 'voice-bubble');
+    const play = el('button', 'vb-play');
+    play.type = 'button'; play.setAttribute('aria-label', 'Play voice message');
+    const icon = (playing) => playing
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8c0-.8.9-1.3 1.6-.9l10 6.2a2.2 2.2 0 010 3.8l-10 6.2c-.7.4-1.6-.1-1.6-.9z"/></svg>';
+    play.innerHTML = icon(false);
+    const main = el('div', 'vb-main'), wave = el('div', 'vb-wave'), meta = el('div', 'vb-meta');
+    const current = el('span', '', '0:00'), duration = el('span', '', '0:00');
+    const bars = Array.from({length:32}, (_,i) => {
+      const bar = document.createElement('i');
+      bar.style.setProperty('--bar', (8 + ((i * 17 + 11) % 25)) + 'px');
+      wave.append(bar); return bar;
+    });
+    const player = document.createElement('audio');
+    player.src = url; player.preload = 'metadata';
+    const time = (v) => { if (!Number.isFinite(v)) return '0:00'; const n=Math.floor(v); return Math.floor(n/60)+':'+String(n%60).padStart(2,'0'); };
+    player.onloadedmetadata = () => { duration.textContent = time(player.duration); };
+    player.ontimeupdate = () => {
+      current.textContent = time(player.currentTime);
+      const progress = player.duration ? player.currentTime/player.duration : 0;
+      bars.forEach((bar,i) => bar.classList.toggle('done', i < progress*bars.length));
+    };
+    player.onplay = () => { play.innerHTML=icon(true); play.setAttribute('aria-label','Pause voice message'); };
+    player.onpause = () => { play.innerHTML=icon(false); play.setAttribute('aria-label','Play voice message'); };
+    player.onended = () => { player.currentTime=0; player.onpause(); };
+    play.onclick = (e) => { e.stopPropagation(); if(player.paused) player.play().catch(()=>{}); else player.pause(); };
+    wave.onclick = (e) => {
+      e.stopPropagation();
+      if (Number.isFinite(player.duration) && player.duration) player.currentTime=Math.max(0,Math.min(1,(e.offsetX/wave.clientWidth)))*player.duration;
+    };
+    wave.style.cursor='pointer';
+    meta.append(current,duration); main.append(wave,meta); wrap.append(play,main,player);
+    wrap.onclick = (e) => e.stopPropagation();
+    return wrap;
   } else {
     node.src = url + '#t=0.001'; // shows the first frame as a cover, also on iPhone
     node.controls = true; node.playsInline = true; node.preload = 'metadata';
