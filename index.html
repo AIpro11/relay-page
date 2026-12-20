@@ -321,6 +321,39 @@ body.wall #replyBar #replyX{background:none!important;border:0!important;color:#
 #inc .note{margin:10px 0 0;font-size:12.5px;opacity:.7;line-height:1.4}
 @keyframes incFade{from{opacity:0}}
 @keyframes incPop{from{opacity:0;transform:translateY(40px) scale(.94)}}
+/* Reaction emoji buttons follow the active app theme and uploaded wallpaper. */
+#moSheet .mo-e{
+  background:var(--soft);
+  color:var(--fg);
+  border-color:color-mix(in srgb,var(--fg) 12%,transparent);
+  -webkit-backdrop-filter:blur(8px);
+  backdrop-filter:blur(8px);
+}
+#moSheet .mo-e.plus{
+  background:var(--soft);
+  color:var(--fg);
+  border:1.5px solid color-mix(in srgb,var(--wa,var(--me)) 48%,transparent);
+}
+#moSheet .mo-e.on{
+  background:color-mix(in srgb,var(--me) 18%,var(--soft));
+  border-color:var(--me);
+}
+body.wall #moSheet .mo-e{
+  background:#121126b8;
+  color:#fff;
+  border-color:color-mix(in srgb,var(--wa,#c98bff) 42%,#ffffff26);
+  box-shadow:inset 0 1px 0 #ffffff18;
+}
+body.wall #moSheet .mo-e.plus{
+  background:linear-gradient(135deg,color-mix(in srgb,var(--wd1,#46218f) 78%,#121126),color-mix(in srgb,var(--wd2,#5028dc) 72%,#121126));
+  color:#fff;
+  border:1.5px solid color-mix(in srgb,var(--wa,#c98bff) 75%,transparent);
+}
+body.wall #moSheet .mo-e.on{
+  background:linear-gradient(135deg,var(--wd1,#46218f),var(--wd2,#5028dc));
+  border-color:var(--wa,#c98bff);
+  box-shadow:0 0 12px color-mix(in srgb,var(--wa,#c98bff) 28%,transparent);
+}
 </style>
 
 <section id="home">
