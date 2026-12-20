@@ -86,6 +86,10 @@ body.wall #pinTitle{color:var(--wa,#c98bff)}
 #moSheet .mo-ph{display:flex;align-items:center;gap:12px;padding:0 4px 8px}
 #moSheet .mo-ph b{font-size:19px;font-weight:600}
 #moSheet .mo-pb{flex:none;width:40px;height:40px;margin:0;padding:0;border-radius:50%;font-size:26px;line-height:1;color:#fff;background:color-mix(in srgb,#fff 8%,#11102a);border:0}
+#moSheet .mo-ps{flex:none;margin:0 0 0 auto;width:40px;height:40px;padding:0;border-radius:50%;display:grid;place-items:center;color:#fff;background:color-mix(in srgb,#fff 8%,#11102a);border:0}
+#moSheet .mo-ps svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#moSheet .mo-pi{display:block;width:100%;box-sizing:border-box;margin:0 0 8px;padding:10px 16px;border-radius:22px;font-size:16px;color:#fff;background:color-mix(in srgb,#fff 8%,#11102a);border:1.5px solid color-mix(in srgb,var(--wa,#8b5cf6) 45%,transparent);outline:0;-webkit-user-select:text;user-select:text}
+#moSheet .mo-pi[hidden]{display:none}
 #moSheet .mo-pg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;max-height:min(48vh,360px);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
 #moSheet .mo-pg h4{grid-column:1/-1;margin:10px 4px 2px;font-size:13px;font-weight:600;opacity:.7}
 #moSheet .mo-pe{height:46px;margin:0;padding:0;font-size:26px;line-height:1;background:none;border:0;border-radius:12px;color:#fff}
@@ -1506,11 +1510,18 @@ const MO = {
 };
 const moSvg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${MO[k]}</svg>`;
 const moRoot = Object.assign(document.createElement('div'), { id: 'moSheet', hidden: true });
-moRoot.innerHTML = `<div class="mo-card"><i class="mo-grip"></i><div class="mo-head"><span class="mo-ic">${moSvg('chat')}</span><div><b>Message Options</b><small>Choose an action for this message</small></div></div><div class="mo-rx" hidden></div><div class="mo-pk"><div class="mo-ph"><button type="button" class="mo-pb" aria-label="Back">‹</button><b>More reactions</b></div><div class="mo-pg"></div></div><div class="mo-list"></div></div>`;
+moRoot.innerHTML = `<div class="mo-card"><i class="mo-grip"></i><div class="mo-head"><span class="mo-ic">${moSvg('chat')}</span><div><b>Message Options</b><small>Choose an action for this message</small></div></div><div class="mo-rx" hidden></div><div class="mo-pk"><div class="mo-ph"><button type="button" class="mo-pb" aria-label="Back">‹</button><b>More reactions</b><button type="button" class="mo-ps" aria-label="Search emojis"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button></div><input class="mo-pi" type="search" placeholder="Search emojis" autocomplete="off" enterkeyhint="search" hidden><div class="mo-pg"></div></div><div class="mo-list"></div></div>`;
 document.body.append(moRoot);
 const moCard = moRoot.firstElementChild;
 for (const sel of ['.mo-rx', '.mo-pg']) moCard.querySelector(sel).addEventListener('pointerdown', (e) => e.stopPropagation()); // scrolling must not drag the sheet
 moCard.querySelector('.mo-pb').onclick = () => moCard.classList.remove('picking');
+moCard.querySelector('.mo-pi').addEventListener('pointerdown', (e) => e.stopPropagation());
+moCard.querySelector('.mo-ps').onclick = () => { // search button: show or hide the search box
+  const i = moCard.querySelector('.mo-pi');
+  i.hidden = !i.hidden;
+  if (i.hidden) { i.value = ''; drawPicker(); } else i.focus();
+};
+moCard.querySelector('.mo-pi').oninput = (e) => drawPicker(e.target.value);
 let moClosing = false;
 function moOpen(actions, rx = null) {
   const row = moCard.querySelector('.mo-rx');
@@ -1674,6 +1685,7 @@ const RX_SETS = [
   ['Smileys', '😀 😃 😄 😁 😆 😅 😂 🤣 🙂 😉 😊 😇 🥰 😍 🤩 😘 😋 😜 🤪 😎 🤓 🥳 😏 😒 😞 😔 😕 🙁 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 🤗 🤔 🤭 🤫 😶 😐 😑 😬 🙄 😯 😮 😲 🥱 😴 🤤 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕'.split(' ')],
   ['Gestures', '👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ 👏 🙌 🤝 🙏 💪 👋 🤚 ✋ 🖖 ✍️ 🤳 👀 🧠'.split(' ')],
   ['Hearts and symbols', '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💯 💢 💥 💫 💦 🔥 ✨ ⭐ 🌟 ⚡ ✅ ❌ ❓ ❗'.split(' ')],
+  ['Clothes', '👕 👔 👖 👗 👚 🧥 🧣 🧤 🧢 🎩 👓 🕶️ 👜 🎒 👟 👠 👢 💍 👑'.split(' ')],
   ['Fun', '🎉 🎊 🎁 🏆 🥇 🎯 🎮 🎵 🎶 ☕ 🍕 🍔 🍟 🍿 🍦 🍺 🍻 🥂 🚀 🌈 🌙 ☀️ 🐶 🐱 🐼 🦊 🐵 🙈 🙉 🙊 💩 👻 💀 🤖 👽'.split(' ')],
 ];
 const msgId = (m) => m.mid || m.id; // the id both devices know the message by
@@ -1697,21 +1709,220 @@ function bumpRx(e) {
   const keys = Object.keys(u);
   if (keys.length > 60) for (const k of keys.sort((a, b) => u[a].t - u[b].t).slice(0, keys.length - 60)) delete u[k];
 }
-function openPicker(rx) { // the + button: every emoji we offer, your frequent ones first
-  const used = usedRx().slice(0, 14);
-  const sections = [...(used.length ? [['Frequently used', used]] : []), ...RX_SETS];
-  const grid = moCard.querySelector('.mo-pg');
-  grid.replaceChildren(...sections.flatMap(([title, list]) => [
-    Object.assign(document.createElement('h4'), { textContent: title }),
-    ...list.map((e) => {
-      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'mo-pe', textContent: e });
-      b.setAttribute('aria-label', 'React ' + e);
-      b.onclick = () => { moClose(); rx.pick(e); };
-      return b;
-    }),
-  ]));
+let pickRx = null;
+function drawPicker(q = '') {
+  const grid = moCard.querySelector('.mo-pg'), hits = searchRx(q);
+  const btn = (e) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'mo-pe', textContent: e });
+    b.setAttribute('aria-label', 'React ' + e);
+    b.onclick = () => { moClose(); pickRx.pick(e); };
+    return b;
+  };
+  const title = (t) => Object.assign(document.createElement('h4'), { textContent: t });
+  if (hits) grid.replaceChildren(...(hits.length ? [title(`${hits.length} found`), ...hits.map(btn)] : [title('No emoji found')]));
+  else {
+    const used = usedRx().slice(0, 14);
+    const sections = [...(used.length ? [['Frequently used', used]] : []), ...RX_SETS];
+    grid.replaceChildren(...sections.flatMap(([t, list]) => [title(t), ...list.map(btn)]));
+  }
   grid.scrollTop = 0;
+}
+function openPicker(rx) { // the + button: every emoji we offer, your frequent ones first, with search
+  pickRx = rx;
+  const i = moCard.querySelector('.mo-pi'); i.hidden = true; i.value = '';
+  drawPicker();
   moCard.classList.add('picking');
+}
+// Names for the search box in the emoji panel: one emoji per line, then its search words
+const RX_WORDS = new Map(`😀 grin smile happy
+😃 smile happy joy
+😄 smile laugh happy
+😁 grin beaming teeth
+😆 laugh squint haha
+😅 sweat nervous relief
+😂 laugh tears lol joy funny
+🤣 rofl rolling laugh lol funny
+🙂 smile slight
+😉 wink
+😊 blush smile happy shy
+😇 angel halo innocent
+🥰 love hearts adore
+😍 love heart eyes
+🤩 star struck wow amazing
+😘 kiss blow love
+😋 yummy tasty delicious
+😜 wink tongue silly crazy
+🤪 crazy zany wild
+😎 cool sunglasses
+🤓 nerd glasses geek
+🥳 party celebrate birthday
+😏 smirk
+😒 unamused annoyed meh
+😞 sad disappointed
+😔 pensive sad
+😕 confused
+🙁 frown sad
+😣 persevere struggle
+😖 confounded frustrated
+😫 tired exhausted
+😩 weary tired
+🥺 pleading please puppy
+😢 cry sad tear
+😭 sob cry crying
+😤 angry huff triumph
+😠 angry mad
+😡 rage angry furious red
+🤬 swearing cursing angry
+🤯 mind blown shocked explode
+😳 flushed embarrassed
+🥵 hot sweating heat
+🥶 cold freezing
+😱 scream fear shock
+😨 fearful scared
+😰 anxious sweat worried
+😥 sad relieved disappointed
+🤗 hug hugging
+🤔 thinking hmm
+🤭 giggle oops hand mouth
+🤫 shush quiet secret
+😶 silent speechless
+😐 neutral
+😑 expressionless
+😬 grimace awkward
+🙄 eye roll
+😯 surprised hushed
+😮 wow surprised open mouth
+😲 astonished shocked
+🥱 yawn bored sleepy
+😴 sleep zzz
+🤤 drool
+😵 dizzy knocked
+🤐 zipper mouth secret
+🥴 woozy drunk
+🤢 nauseated sick
+🤮 vomit sick
+🤧 sneeze cold
+😷 mask sick
+🤒 fever thermometer ill
+🤕 injured bandage hurt
+👍 thumbs up like yes ok
+👎 thumbs down dislike no
+👌 ok perfect
+✌️ peace victory
+🤞 fingers crossed luck
+🤟 love you
+🤘 rock metal
+🤙 call me shaka
+👈 left point
+👉 right point
+👆 up point
+👇 down point
+☝️ index up one
+👏 clap applause
+🙌 raised hands celebrate hooray
+🤝 handshake deal
+🙏 pray thanks please
+💪 muscle strong flex
+👋 wave hello bye
+🤚 raised back hand stop
+✋ hand stop high five
+🖖 vulcan spock
+✍️ writing
+🤳 selfie
+👀 eyes look
+🧠 brain smart
+❤️ red heart love
+🧡 orange heart
+💛 yellow heart
+💚 green heart
+💙 blue heart
+💜 purple heart
+🖤 black heart
+🤍 white heart
+🤎 brown heart
+💔 broken heart
+❣️ heart exclamation
+💕 two hearts
+💞 revolving hearts
+💓 beating heart
+💗 growing heart
+💖 sparkling heart
+💘 heart arrow cupid
+💝 heart gift ribbon
+💯 hundred perfect score
+💢 anger
+💥 boom collision
+💫 dizzy star
+💦 sweat water drops
+🔥 fire hot lit
+✨ sparkles magic
+⭐ star
+🌟 glowing star
+⚡ lightning zap
+✅ check yes done
+❌ cross no wrong
+❓ question
+❗ exclamation important
+👕 shirt tshirt tee clothes
+👔 shirt tie formal clothes
+👖 jeans pants trousers clothes
+👗 dress clothes
+👚 blouse womans clothes
+🧥 coat jacket clothes
+🧣 scarf winter
+🧤 gloves winter
+🧢 cap hat baseball
+🎩 top hat
+👓 glasses
+🕶️ sunglasses
+👜 handbag bag purse
+🎒 backpack bag school
+👟 sneaker shoe
+👠 high heel shoe
+👢 boot shoe
+💍 ring wedding
+👑 crown king queen
+🎉 party popper celebrate congrats
+🎊 confetti ball
+🎁 gift present
+🏆 trophy winner
+🥇 gold medal first
+🎯 target bullseye
+🎮 game controller gaming
+🎵 music note
+🎶 music notes
+☕ coffee tea
+🍕 pizza
+🍔 burger
+🍟 fries
+🍿 popcorn
+🍦 ice cream
+🍺 beer
+🍻 cheers beers
+🥂 champagne toast
+🚀 rocket launch
+🌈 rainbow
+🌙 moon night
+☀️ sun sunny
+🐶 dog puppy
+🐱 cat kitten
+🐼 panda
+🦊 fox
+🐵 monkey
+🙈 see no evil monkey
+🙉 hear no evil monkey
+🙊 speak no evil monkey
+💩 poop
+👻 ghost
+💀 skull dead
+🤖 robot
+👽 alien`.split('\n').map((l) => { const [e, ...w] = l.split(' '); return [e, w.join(' ')]; }));
+function searchRx(q) { // null means no search: show all sections
+  const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!toks.length) return null;
+  const hits = [];
+  for (const [, list] of RX_SETS) for (const e of list) if (toks.every((t) => (RX_WORDS.get(e) || '').includes(t))) hits.push(e);
+  return hits;
 }
 async function react(to, m, emoji) {
   const cur = findMsg(to, m);
