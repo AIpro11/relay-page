@@ -665,8 +665,15 @@ function drawList() {
   if (open) drawPeer();
   const ids = new Set([...Object.keys(chats), ...(device?.online || [])]);
   ids.delete(device?.id);
-  const find = $('find').value.trim().toLowerCase();
-  if (find) for (const id of ids) if (!`${nick(id)} ${id}`.toLowerCase().includes(find)) ids.delete(id);
+  const find = $('find').value.trim().toLocaleLowerCase();
+  const matchingMessage = (id) => {
+    if (!find) return null;
+    return [...(chats[id]?.msgs || [])].reverse().find((m) => !m.unsent && `${m.text || ''} ${m.attachment?.name || ''}`.toLocaleLowerCase().includes(find)) || null;
+  };
+  if (find) for (const id of ids) {
+    const identityMatch = `${nick(id)} ${id}`.toLocaleLowerCase().includes(find);
+    if (!identityMatch && !matchingMessage(id)) ids.delete(id);
+  }
   const last = (id) => chats[id]?.msgs.at(-1);
   $('chats').replaceChildren(...[...ids].sort((a, b) => (last(b)?.t || 0) - (last(a)?.t || 0)).map((id) => {
     const mode = chats[id]?.mode;
@@ -674,10 +681,10 @@ function drawList() {
     const av = el('div', 'av' + (device?.online.has(id) ? ' on' : ''), initial(nick(id)));
     av.style.background = `hsl(${hue(id)} 65% 50%)`;
     if (urls[id]) { av.textContent = ''; av.style.background = `center/cover url("${urls[id]}")`; }
-    const m = last(id), mid = el('div', 'mid');
+    const m = last(id), hit = matchingMessage(id), identityMatch = !find || `${nick(id)} ${id}`.toLocaleLowerCase().includes(find), shown = find && hit && !identityMatch ? hit : m, mid = el('div', 'mid');
     mid.append(el('div', '')); mid.firstChild.append(el('b', '', nick(id)));
     if (people.nick[id]) mid.append(el('div', 'sub', id));
-    mid.append(el('div', '', mode ? (mode === 'blocked' ? '🚫 Blocked' : '🔇 Ignored') : m ? (m.out ? 'You: ' : '') + (m.unsent ? 'This message was unsent' : preview(m.text)) : 'Tap to say hi'));
+    mid.append(el('div', '', mode ? (mode === 'blocked' ? '🚫 Blocked' : '🔇 Ignored') : shown ? (shown.out ? 'You: ' : '') + (shown.unsent ? 'This message was unsent' : preview(shown.text || shown.attachment?.name || '📎 Attachment')) : 'Tap to say hi'));
     row.append(av, mid, el('small', '', m ? ago(m.t) : ''));
     holdMenu(row, id, () => show(id));
     return row;
@@ -1687,6 +1694,15 @@ const RX_SETS = [
   ['Hearts and symbols', '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💯 💢 💥 💫 💦 🔥 ✨ ⭐ 🌟 ⚡ ✅ ❌ ❓ ❗'.split(' ')],
   ['Clothes', '👕 👔 👖 👗 👚 🧥 🧣 🧤 🧢 🎩 👓 🕶️ 👜 🎒 👟 👠 👢 💍 👑'.split(' ')],
   ['Fun', '🎉 🎊 🎁 🏆 🥇 🎯 🎮 🎵 🎶 ☕ 🍕 🍔 🍟 🍿 🍦 🍺 🍻 🥂 🚀 🌈 🌙 ☀️ 🐶 🐱 🐼 🦊 🐵 🙈 🙉 🙊 💩 👻 💀 🤖 👽'.split(' ')],
+  ['Flowers', '🌸 🌺 🌻 🌼 🌷 🌹 🥀 💐 🪷 🪻 🌱 🌿 🍀 ☘️ 🌾 🪴 🌵 🌳 🌲 🌴 🍃 🍂 🍁'.split(' ')],
+  ['Animals and nature', '🐭 🐹 🐰 🦁 🐯 🐨 🐻 🐻‍❄️ 🐸 🐷 🐮 🐵 🐔 🐧 🐦 🐤 🦆 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🐛 🦋 🐌 🐞 🐜 🦟 🦗 🕷️ 🦂 🐢 🐍 🦎 🦖 🦕 🐙 🦑 🦐 🦀 🐠 🐟 🐬 🐳 🦈 🐊 🐅 🐆 🦓 🦍 🦧 🐘 🦛 🦏 🐪 🦒 🦘 🦬 🐃 🐄 🐎 🐑 🦙 🦌 🐕 🐩 🐈 🐓 🦃 🦚 🦜 🦢 🕊️ 🐇 🦝 🦨 🦡 🦦 🦥 🐁 🐀 🐿️ 🦔 🌵 🌲 🌳 🌴 🌱 🌿 ☘️ 🍀 🍁 🍂 🍃 🌷 🌹 🌺 🌸 🌼 🌻 🌞 🌝 🌛 🌜 🌚 🌕 🌖 🌗 🌘 🌑 🌒 🌓 🌔 🌧️ ⛈️ 🌩️ ❄️ ☃️ 🌊'.split(' ')],
+  ['Food and drink', '🍇 🍈 🍉 🍊 🍋 🍌 🍍 🥭 🍎 🍏 🍐 🍑 🍒 🍓 🫐 🥝 🍅 🫒 🥥 🥑 🍆 🥔 🥕 🌽 🌶️ 🫑 🥒 🥬 🥦 🧄 🧅 🍄 🥜 🌰 🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇 🧀 🍖 🍗 🥩 🥓 🍔 🍟 🍕 🌭 🥪 🌮 🌯 🫔 🥙 🧆 🥚 🍳 🥘 🍲 🫕 🥣 🥗 🍿 🧈 🧂 🥫 🍱 🍘 🍙 🍚 🍛 🍜 🍝 🍠 🍢 🍣 🍤 🍥 🥮 🍡 🥟 🥠 🥡 🦪 🍦 🍧 🍨 🍩 🍪 🎂 🍰 🧁 🥧 🍫 🍬 🍭 🍮 🍯 🍼 🥛 ☕ 🫖 🍵 🧃 🥤 🧋 🍶 🍷 🍸 🍹 🧉'.split(' ')],
+  ['Vehicles', '🚗 🚕 🚙 🚌 🚎 🏎️ 🚓 🚑 🚒 🚐 🛻 🚚 🚛 🚜 🏍️ 🛵 🚲 🛴 🛹 🚨 🚔 🚍 🚘 🚖 🚡 🚠 🚟 ✈️ 🛫 🛬 🛩️ 💺 🛰️ 🚀 🛸 🚁 🛶 ⛵ 🚤 🛥️ 🛳️ 🚢 ⚓'.split(' ')],
+  ['Trains and railways', '🚃 🚋 🚞 🚝 🚄 🚅 🚈 🚂 🚆 🚇 🚊 🚉 🚟 🚠 🚡 🚦 🚥 🛤️'.split(' ')],
+  ['Travel and places', '🏖️ 🏝️ 🏜️ 🏕️ 🏞️ 🏟️ 🏛️ 🏗️ 🧱 🏘️ 🏚️ 🏠 🏡 🏢 🏣 🏤 🏥 🏦 🏨 🏩 🏪 🏫 🏬 🏭 🏯 🏰 💒 🗼 🗽 ⛪ 🕌 🛕 🕍 ⛩️ 🌆 🌇 🌃 🌉 🌌'.split(' ')],
+  ['Activities and sports', '⚽ 🏀 🏈 ⚾ 🥎 🎾 🏐 🏉 🥏 🎱 🪀 🏓 🏸 🏒 🏑 🥍 🏏 🪃 🥅 ⛳ 🪁 🏹 🎣 🤿 🥊 🥋 🎽 🛹 🛼 🛷 ⛸️ 🥌 🎿 ⛷️ 🏂 🏋️ 🤼 🤸 ⛹️ 🤺 🤾 🏌️ 🏇 🧘 🏄 🏊 🚣 🧗 🚴 🚵 🎪 🎭 🎨 🎬 🎤 🎧 🎼 🎹 🥁 🎷 🎺 🪗 🎸 🪕 🎻 🪇 🪈'.split(' ')],
+  ['Objects and tech', '📱 💻 🖥️ ⌨️ 🖱️ 🖨️ 🖨️ 📷 📸 📹 🎥 📺 📻 🎙️ 🎚️ 🎛️ 🧭 ⏱️ ⏰ ⌚ 📡 🔋 🪫 🔌 💡 🔦 🕯️ 🧯 🛢️ 💸 💵 💴 💶 💷 💰 🪙 💳 💎 ⚖️ 🧰 🔧 🔨 ⚒️ 🛠️ ⛏️ 🪚 🔩 ⚙️ 🧲 🪜 🧪 🧫 🧬 🔬 🔭 📚 📖 📝 ✏️ 🖊️ 🖋️ ✒️ 📌 📍 📎 🖇️ 📏 📐 ✂️ 🗃️ 📦 📫 📮 🗳️ 🔒 🔓 🔑 🗝️ 🛡️ 🪄 🧸 🪅 🪩 🎈 🎀 🪆 🧩 🧵 🪡 🧶 🪢 🧳 🛍️ 🪞 🪟 🛏️ 🛋️ 🚪 🪑 🚿 🛁 🧴 🧹 🧺 🧻 🪠 🧼 🪥 🧽 🧯'.split(' ')],
+  ['Clothing and people', '👶 🧒 👦 👧 🧑 👨 👩 🧓 👴 👵 🧔 👱 👮 🕵️ 💂 🥷 👷 🤴 👸 👳 👲 🧕 🤵 👰 🤰 🫃 🫄 🤱 👼 🎅 🤶 🦸 🦹 🧙 🧚 🧛 🧜 🧝 🧞 🧟 💆 💇 🚶 🧍 🧎 🏃 💃 🕺 🕴️ 👯 🧖 🧗 🧘 🛌'.split(' ')],
 ];
 const msgId = (m) => m.mid || m.id; // the id both devices know the message by
 const isEmoji = (e) => typeof e === 'string' && e.length <= 16 && /^(?=.*\p{Extended_Pictographic})[\p{Extended_Pictographic}\u200d\ufe0f\u{1F3FB}-\u{1F3FF}]+$/u.test(e);
@@ -1921,8 +1937,22 @@ function searchRx(q) { // null means no search: show all sections
   const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!toks.length) return null;
   const hits = [];
-  for (const [, list] of RX_SETS) for (const e of list) if (toks.every((t) => (RX_WORDS.get(e) || '').includes(t))) hits.push(e);
-  return hits;
+  const categoryWords = {
+    'Animals and nature': 'animal animals nature pet pets plant tree weather sky ocean sea',
+    'Flowers': 'flower flowers floral blossom blossoms rose roses tulip tulips sunflower sunflowers daisy daisies bouquet plant plants garden gardening',
+    'Food and drink': 'food fruit vegetable vegetables drink drinks meal snack dessert sweet coffee tea',
+    'Vehicles': 'vehicle vehicles transport car cars taxi bus buses truck trucks van vans motorcycle motorbike bicycle bike scooter ambulance firetruck policecar plane airplane aircraft helicopter boat ship rocket',
+    'Trains and railways': 'train trains railway rail locomotive subway metro tram carriage station track tracks',
+    'Travel and places': 'travel places building place city town landmark scenery destination',
+    'Activities and sports': 'sport sports game games activity music instrument art dance',
+    'Objects and tech': 'object technology tech computer phone tool tools money book office',
+    'Clothing and people': 'clothing clothes person people human character fantasy',
+  };
+  for (const [section, list] of RX_SETS) for (const e of list) {
+    const words = `${RX_WORDS.get(e) || ''} ${categoryWords[section] || ''}`.toLowerCase();
+    if (toks.every((t) => words.includes(t)) || q.includes(e)) hits.push(e);
+  }
+  return [...new Set(hits)];
 }
 async function react(to, m, emoji) {
   const cur = findMsg(to, m);
