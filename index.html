@@ -59,6 +59,25 @@ header svg,#composer svg{width:22px;height:22px;fill:none;stroke:currentColor;st
 #peer{display:flex;gap:10px;align-items:center;min-width:0}
 #peer .av{width:40px;height:40px;border:2px solid var(--wa,#a23cf0)}
 .attachment{display:flex;flex-direction:column;gap:7px;min-width:190px}.attachment button{width:auto;margin:2px 0;padding:7px 12px}.attachment button.attachment-save{align-self:flex-start;background:var(--me);color:#fff;border:1px solid color-mix(in srgb,var(--me) 75%,#000);font-weight:650;box-shadow:0 2px 8px color-mix(in srgb,var(--me) 22%,transparent)}.attachment button.attachment-save:disabled{opacity:.65}.attachment small{overflow-wrap:anywhere}.attachment .pv{display:block;max-width:100%;max-height:280px;border-radius:12px;background:#0006;object-fit:contain}.attachment img.pv{cursor:zoom-in}.attachment audio.pv{width:100%;min-width:220px;max-height:none;background:none;border-radius:20px}.edited{opacity:.65;font-size:11px;margin-left:5px}
+.rxs{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.rxs .pinmark{font-size:13px;opacity:.85;line-height:1.7}
+.rx{padding:1px 8px;border-radius:12px;font-size:14px;line-height:1.55;cursor:pointer;background:#8882;border:1px solid #8884}
+.rx.mine{background:color-mix(in srgb,var(--wa,#8b5cf6) 38%,transparent);border-color:var(--wa,#8b5cf6)}
+@keyframes pinFlash{0%,100%{box-shadow:0 0 0 0 transparent}30%{box-shadow:0 0 0 3px var(--wa,#8b5cf6)}}
+#msgs .flash{animation:pinFlash 1.2s ease-out}
+#pinBar{display:flex;align-items:center;gap:10px;margin:6px 10px 0;padding:8px 12px;border-radius:16px;background:var(--soft);cursor:pointer;border-left:4px solid var(--wa,#8b5cf6);min-width:0}
+#pinBar[hidden]{display:none}
+#pinBar #pinIc{flex:none;font-size:18px}
+#pinBody{min-width:0;display:flex;flex-direction:column}
+#pinTitle{font-size:12.5px;font-weight:600;color:var(--wa,#8b5cf6)}
+#pinText{font-size:14px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.wall #pinBar{background:#12112699;color:#fff;border:1px solid #ffffff26;border-left:4px solid var(--wa,#8b5cf6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+body.wall #pinTitle{color:var(--wa,#c98bff)}
+#moSheet .mo-rx{display:flex;gap:6px;padding:0 0 4px}
+#moSheet .mo-rx[hidden]{display:none}
+#moSheet .mo-e{flex:1;min-width:0;height:50px;margin:0;padding:0;border-radius:25px;font-size:25px;line-height:1;background:color-mix(in srgb,#fff 6%,#11102a);border:1.5px solid transparent;color:#fff}
+#moSheet .mo-e.on{border-color:var(--wa,#8b5cf6);background:color-mix(in srgb,var(--wa,#8b5cf6) 28%,#11102a)}
+#moSheet .mo-e:active{transform:scale(.92)}
 #composer #micBtn{flex:none;align-self:flex-end;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--cf);transition:transform .15s,opacity .2s}
 #composer #micBtn[hidden]{display:none}
 #composer #micBtn svg{width:22px;height:22px;stroke-width:2}
@@ -293,6 +312,7 @@ body.wall #replyBar #replyX{background:none!important;border:0!important;color:#
 
 <section id="chat" hidden>
 <header><button id="back" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><span id="peer"></span><button id="voice2" type="button" aria-label="Voice channel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A15 15 0 014 5a1 1 0 011-1z"/></svg></button><button id="more" type="button" aria-label="Block or ignore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button></header>
+<div id="pinBar" role="button" tabindex="0" hidden><span id="pinIc">📌</span><div id="pinBody"><b id="pinTitle"></b><span id="pinText"></span></div></div>
 <div class="scroll" id="msgs"></div>
 <div id="replyBar" hidden><div id="replyBody"><b id="replyWho"></b><span id="replyText"></span></div><button id="replyX" type="button" aria-label="Cancel reply">✕</button></div>
 <footer id="composer"><input id="attachFile" type="file" hidden><div class="field"><button id="attachBtn" type="button" aria-label="Attach a file" title="Recipient is offline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="text" rows="1" placeholder="Message..." style="resize:none"></textarea><button id="gifBtn" type="button" aria-label="Send a GIF" hidden>GIF</button><button id="micBtn" type="button" aria-label="Record a voice message" title="Record a voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button></div><button id="send" type="button" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.8 13.2M21 3l-6.5 18-3.7-7.8L3 9.5 21 3z"/></svg></button><div id="rec"><button id="recCancel" type="button" aria-label="Cancel recording"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><canvas id="recWave"></canvas><span id="recTime">0:00</span><button id="recStop" type="button" aria-label="Stop and send"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button></div></footer>
@@ -352,6 +372,8 @@ import { createGifPicker, renderGif } from './gif-picker.js?v=4';
 import { createProfile } from './profile.js?v=10';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 const REPLY = '\u0001reply:';
+const REACT = '\u0001react:'; // {i: message id, e: emoji or ''}
+const PIN = '\u0001pin:';     // {i: message id, p: 1 or 0}
 const EDIT = '\u0001edit:'; // {i: message id, x: new text}, only ever changes the sender's own message on the other side
 const preview = (t) => parseGifMessage(t) ? '🖼️ GIF' : unbold(t);
 const $ = (id) => document.getElementById(id);
@@ -829,7 +851,7 @@ function previewFor(att) {
   node.onerror = () => node.remove(); // a format this browser cannot show: the Save button still works
   return node;
 }
-function bubble(m) {
+function bubbleBase(m) {
   const tick = m.mid ? (m.done ? '  ✓✓' : '  ✓') : '';
   const out = m.out ? 'out' : '';
   let box;
@@ -877,10 +899,13 @@ function bubble(m) {
   gesture(box, m);
   return box;
 }
-function drawChat() {
+const bubble = (m) => decorate(bubbleBase(m), m);
+function drawChat(keep = false) { // keep: stay where you are, used for reactions, pins and edits
   drawComposer();
-  $('msgs').replaceChildren(...(chats[open]?.msgs || []).map(bubble));
-  $('msgs').scrollTop = $('msgs').scrollHeight;
+  const box = $('msgs'), top = box.scrollTop, stick = box.scrollHeight - top - box.clientHeight < 80;
+  box.replaceChildren(...(chats[open]?.msgs || []).map(bubble));
+  box.scrollTop = !keep || stick ? box.scrollHeight : top;
+  drawPins();
 }
 // History is AES-GCM encrypted with a non-extractable key that never leaves this browser
 let vault, saving = Promise.resolve();
@@ -925,14 +950,14 @@ function save() {
 }
 function add(id, text, out, mid, extra = {}) {
   const c = chats[id] ??= { msgs: [] };
-  c.msgs = [...c.msgs, { text, out, mid, t: Date.now(), ...extra }].slice(-200);
+  c.msgs = keepMsgs([...c.msgs, { text, out, mid, t: Date.now(), ...extra }]);
   if (!out && open !== id) c.unread = true;
   drawList(); if (open === id) drawChat();
   return save();
 }
 function show(id) {
   cancelRec();
-  open = id; replyTo = null; if (chats[id]) chats[id].unread = false;
+  open = id; replyTo = null; pinIdx = 0; if (chats[id]) chats[id].unread = false;
   save(); drawPeer(); page('chat'); drawChat();
 }
 
@@ -957,12 +982,32 @@ const make = () => {
           return add(m.from, '', false, undefined, { id: m.mid, attachment });
         } catch { return add(m.from, 'Unsupported or damaged file', false, undefined, { id: m.mid }); }
       }
+      if (m.text.startsWith(REACT)) {
+        try {
+          const r = JSON.parse(m.text.slice(REACT.length));
+          const x = typeof r.i === 'string' && (r.e === '' || isEmoji(r.e)) && chats[m.from]?.msgs.find((q) => msgId(q) === r.i && !q.unsent);
+          if (x) { setRx(x, 'them', r.e); if (open === m.from) drawChat(true); return save(); }
+        } catch { /* ignore a damaged reaction */ }
+        return;
+      }
+      if (m.text.startsWith(PIN)) {
+        try {
+          const r = JSON.parse(m.text.slice(PIN.length));
+          const x = typeof r.i === 'string' && chats[m.from]?.msgs.find((q) => msgId(q) === r.i && !q.unsent);
+          if (x && r.p && pinCount(m.from) < MAX_PINS) x.pinned = Date.now();
+          else if (x && !r.p) delete x.pinned;
+          else return;
+          if (open === m.from) drawChat(true);
+          return save();
+        } catch { /* ignore a damaged pin */ }
+        return;
+      }
       if (m.text.startsWith(EDIT)) {
         try {
           const r = JSON.parse(m.text.slice(EDIT.length));
           const x = typeof r.i === 'string' && typeof r.x === 'string' && r.x.length <= 8000 &&
             chats[m.from]?.msgs.find((q) => !q.out && q.id === r.i && !q.unsent && !q.attachment);
-          if (x) { x.text = r.x; x.edited = true; drawList(); if (open === m.from) drawChat(); return save(); }
+          if (x) { x.text = r.x; x.edited = true; drawList(); if (open === m.from) drawChat(true); return save(); }
         } catch { /* ignore a damaged edit */ }
         return;
       }
@@ -1099,7 +1144,7 @@ function prune() {
   const cutoff = Math.min(Date.now() - Number($('keep').value) * 86400000, yesterday.getTime());
   let changed = false;
   for (const [id, c] of Object.entries(chats)) {
-    const kept = c.msgs.filter((m) => m.t >= cutoff);
+    const kept = c.msgs.filter((m) => m.t >= cutoff || m.pinned);
     if (kept.length === c.msgs.length) continue;
     changed = true;
     if (kept.length) c.msgs = kept; else if (c.mode) c.msgs = []; else delete chats[id];
@@ -1441,14 +1486,23 @@ const MO = {
   send: '<path d="M21 3L10 14M21 3l-6.5 18-3.5-8-8-3.5z"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   edit: '<path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16v4zM13.5 6.5l4 4"/>',
+  pin: '<path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6zM12 14v7"/>',
 };
 const moSvg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${MO[k]}</svg>`;
 const moRoot = Object.assign(document.createElement('div'), { id: 'moSheet', hidden: true });
-moRoot.innerHTML = `<div class="mo-card"><i class="mo-grip"></i><div class="mo-head"><span class="mo-ic">${moSvg('chat')}</span><div><b>Message Options</b><small>Choose an action for this message</small></div></div><div class="mo-list"></div></div>`;
+moRoot.innerHTML = `<div class="mo-card"><i class="mo-grip"></i><div class="mo-head"><span class="mo-ic">${moSvg('chat')}</span><div><b>Message Options</b><small>Choose an action for this message</small></div></div><div class="mo-rx" hidden></div><div class="mo-list"></div></div>`;
 document.body.append(moRoot);
 const moCard = moRoot.firstElementChild;
 let moClosing = false;
-function moOpen(actions) {
+function moOpen(actions, rx = null) {
+  const row = moCard.querySelector('.mo-rx');
+  row.hidden = !rx;
+  row.replaceChildren(...(rx ? QUICK.map((e) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'mo-e' + (rx.current === e ? ' on' : ''), textContent: e });
+    b.setAttribute('aria-label', 'React ' + e);
+    b.onclick = () => { moClose(); rx.pick(e); };
+    return b;
+  }) : []));
   const list = moCard.querySelector('.mo-list');
   list.replaceChildren(...[...actions, { label: 'Cancel', icon: 'x', cancel: true }].map((a, i) => {
     const btn = Object.assign(document.createElement('button'), { type: 'button' });
@@ -1495,16 +1549,18 @@ moRoot.onclick = (e) => e.target === moRoot && moClose();
 function openMenu(m) {
   if (chats[open]?.mode) return;
   const to = open, actions = [];
+  const rx = !m.unsent && msgId(m) ? { current: m.rx?.me, pick: (e) => react(to, m, e).catch((err) => log('Error: ' + err.message)) } : null;
   if (!m.unsent) {
     actions.push({ label: 'Reply', icon: 'reply', primary: true, run: () => setReply(m) });
     actions.push({ label: 'Copy', icon: 'copy', run: safe(() => copyText(m)) });
     if (m.out && m.mid && !m.attachment && !parseGifMessage(m.text) && Date.now() - m.t < UNSEND_WINDOW)
       actions.push({ label: 'Edit', icon: 'edit', run: () => startEdit(m) });
+    if (msgId(m)) actions.push({ label: m.pinned ? 'Unpin' : 'Pin', icon: 'pin', run: safe(() => setPin(to, m, !m.pinned)) });
   }
   actions.push({ label: 'Delete for me', icon: 'trash', run: safe(() => removeLocal(to, m)) });
   if (m.out && m.mid && !m.unsent && Date.now() - m.t < UNSEND_WINDOW)
     actions.push({ label: 'Unsend for everyone', icon: 'send', danger: true, run: safe(() => unsend(to, m)) });
-  moOpen(actions);
+  moOpen(actions, rx);
 }
 // Hold a message for the options sheet, drag it toward the middle of the screen to reply
 function gesture(box, m) {
@@ -1581,8 +1637,79 @@ async function editMessage(to, m, text) {
   if (text === cur.text) return;
   await device.send(to, EDIT + JSON.stringify({ i: cur.mid, x: text }));
   cur.text = text; cur.edited = true;
-  drawList(); if (open === to) drawChat();
+  drawList(); if (open === to) drawChat(true);
   await save();
+}
+// ── Reactions and pinned messages: both travel as small encrypted messages, like edits ──
+const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏'], MAX_PINS = 10;
+const msgId = (m) => m.mid || m.id; // the id both devices know the message by
+const isEmoji = (e) => typeof e === 'string' && e.length <= 16 && /^(?=.*\p{Extended_Pictographic})[\p{Extended_Pictographic}\u200d\ufe0f\u{1F3FB}-\u{1F3FF}]+$/u.test(e);
+const findMsg = (to, m) => chats[to]?.msgs.find((x) => x === m || (msgId(x) && msgId(x) === msgId(m)));
+function setRx(m, who, e) { // who: 'me' or 'them'. One reaction per person per message
+  const rx = { ...(m.rx || {}) };
+  if (e) rx[who] = e; else delete rx[who];
+  if (Object.keys(rx).length) m.rx = rx; else delete m.rx;
+}
+async function react(to, m, emoji) {
+  const cur = findMsg(to, m);
+  if (!cur || cur.unsent || !msgId(cur) || !isEmoji(emoji)) return;
+  const next = cur.rx?.me === emoji ? '' : emoji; // tapping your own reaction again removes it
+  await device.send(to, REACT + JSON.stringify({ i: msgId(cur), e: next }));
+  setRx(cur, 'me', next);
+  if (open === to) drawChat(true);
+  await save();
+}
+const pinCount = (to) => (chats[to]?.msgs || []).filter((x) => x.pinned && !x.unsent).length;
+async function setPin(to, m, on) {
+  const cur = findMsg(to, m);
+  if (!cur || cur.unsent || !msgId(cur)) return;
+  if (on && pinCount(to) >= MAX_PINS) throw new Error(`You can pin up to ${MAX_PINS} messages`);
+  await device.send(to, PIN + JSON.stringify({ i: msgId(cur), p: on ? 1 : 0 }));
+  if (on) cur.pinned = Date.now(); else delete cur.pinned;
+  pinIdx = 0;
+  if (open === to) drawChat(true);
+  await save();
+}
+const keepMsgs = (msgs) => { // the 200-message limit never drops a pinned message
+  if (msgs.length <= 200) return msgs;
+  const cut = msgs.length - 200;
+  return msgs.filter((x, i) => i >= cut || x.pinned);
+};
+let pinIdx = 0;
+const pinList = () => (chats[open]?.msgs || []).filter((x) => x.pinned && !x.unsent).sort((a, b) => b.pinned - a.pinned);
+const pinLabel = (m) => m.attachment ? '📎 ' + m.attachment.name : snippet(m);
+function drawPins() {
+  const list = pinList(), bar = $('pinBar');
+  bar.hidden = !list.length;
+  if (!list.length) return;
+  pinIdx = Math.min(pinIdx, list.length - 1);
+  $('pinTitle').textContent = list.length > 1 ? `Pinned message ${pinIdx + 1} of ${list.length}` : 'Pinned message';
+  emojiText($('pinText'), pinLabel(list[pinIdx]));
+}
+$('pinBar').onclick = () => { // jump to the shown pin, then show the next one
+  const list = pinList(); if (!list.length) return;
+  const m = list[Math.min(pinIdx, list.length - 1)];
+  const node = [...$('msgs').children].find((n) => n.dataset.mid === msgId(m));
+  if (node) { node.scrollIntoView({ block: 'center', behavior: 'smooth' }); node.classList.add('flash'); setTimeout(() => node.classList.remove('flash'), 1400); }
+  pinIdx = (pinIdx + 1) % list.length; drawPins();
+};
+$('pinBar').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('pinBar').click(); } };
+function decorate(box, m) { // reaction chips and the pin mark under a message
+  box.dataset.mid = msgId(m) || '';
+  if (m.unsent) return box;
+  const mine = m.rx?.me, theirs = m.rx?.them;
+  if (!mine && !theirs && !m.pinned) return box;
+  const row = el('span', 'rxs');
+  if (m.pinned) row.append(el('span', 'pinmark', '📌'));
+  const counts = new Map();
+  for (const e of [mine, theirs]) if (e) counts.set(e, (counts.get(e) || 0) + 1);
+  for (const [e, n] of counts) {
+    const chip = el('span', 'rx' + (e === mine ? ' mine' : ''), n > 1 ? `${e} ${n}` : e);
+    chip.onclick = (ev) => { ev.stopPropagation(); react(open, m, e).catch((err) => log('Error: ' + err.message)); };
+    row.append(chip);
+  }
+  box.append(row);
+  return box;
 }
 function drawReply() {
   if (editing) {
