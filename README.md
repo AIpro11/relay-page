@@ -1,4 +1,4 @@
-Spaghetti Chat
+# Spaghetti Chat
 
 Private messaging. Secure connections. Real-time communication.
 
@@ -6,113 +6,104 @@ Spaghetti Chat is a privacy-focused messaging application built around encrypted
 
 It uses a modular JavaScript frontend and a WebSocket relay running on Cloudflare Workers and Durable Objects. Encryption and key management stay on the client side. Message and file contents pass through the server only as ciphertext.
 
-Features
+---
 
-Messaging
+## Features
 
-• Real-time messaging over WebSockets.
-• Delivery acknowledgements (✓ sent, ✓✓ delivered).
-• Encrypted local message history.
-• Offline outbox: messages are saved first and delivered when the friend is online.
-• Replies (swipe a message or use the menu).
-• Edit your own text messages (within 6 hours). Edited messages show an "edited" label on both devices.
-• Copy, delete for me, and unsend for everyone (within 6 hours).
-• Reactions: hold a message and pick from a row you can scroll sideways, or tap + for more than 900 emojis in categories (smileys, people, hearts, animals, food, sports, travel, objects, clothes, flags), with tabs to jump between them and a search button to find one by name. The row learns your favorites and shows the ones you use most first. Each person has one reaction per message, shown as a small badge on the bottom edge of the bubble. Tap your own reaction to remove it.
-• Pinned messages: pin up to 10 messages per chat, for both of you. A bar at the top of the chat shows the latest pin, and tapping it jumps to the message and moves on to the next pin. Pinned messages are kept when old messages are cleaned up.
-• Online and offline presence.
-• Blocking and ignoring users.
+### Messaging
 
-Status
+- Real-time messaging over WebSockets.
+- Delivery acknowledgements (✓ sent, ✓✓ delivered).
+- Encrypted local message history.
+- Offline outbox: messages are saved first and delivered when the friend is online.
+- Replies (swipe a message or use the menu).
+- **Edit** your own text messages (within 6 hours). Edited messages show an "edited" label on both devices.
+- Copy, delete for me, and unsend for everyone (within 6 hours).
+- **Reactions:** hold a message and pick from a row you can scroll sideways, or tap + for more than 900 emojis in categories (smileys, people, hearts, animals, food, sports, travel, objects, clothes, flags), with tabs to jump between them and a search button to find one by name. The row learns your favorites and shows the ones you use most first. Each person has one reaction per message, shown as a small badge on the bottom edge of the bubble. Tap your own reaction to remove it.
+- **Pinned messages:** pin up to 10 messages per chat, for both of you. A bar at the top of the chat shows the latest pin, and tapping it jumps to the message and moves on to the next pin. Pinned messages are kept when old messages are cleaned up.
+- Online and offline presence.
+- Blocking and ignoring users.
 
-• Tap the green dot on your own profile to choose Online, Invisible, Listening or Thinking, or to set a custom status.
-• Invisible shows you as offline to friends. Your custom status is hidden from them, and messages they send wait in their outbox until you switch back.
-• Tap your connection status at the top of the home screen to turn Listening on or off.
-• The server keeps your current activity. After 1 hour without a change it shows as sleeping. Changing or re-picking your status, or sending a message, restarts the hour. Voice calls do not time out.
+### Voice messages
 
-Mascot
+- Tap the mic button to record in the app.
+- Live waveform and timer. Cancel with ✕, stop and send with ■.
+- Recordings up to 10 minutes. Very short recordings are discarded.
+- Sent as an audio file through the live relay, so the recipient must be online.
 
-The mascot appears in an open chat and reflects your friend's activity. It starts at the top center, can be dragged anywhere, remembers its position, and squishes when tapped.
+### File sharing
 
-Mascot	When it shows
-Idle	Friend is online
-Listening	Friend chose Listening
-Speaking	Friend is in a voice channel
-Thinking	Friend chose Thinking, or both are online and your last message has had no reply for over 4 minutes
-Sleep	Friend is offline or chose Invisible, or their activity timed out
-Error	A file upload, profile save or picture upload failed (8 seconds)
+- **Live relay** (used by the app): any file up to 64 MB. Chunks are encrypted in the browser and forwarded between two online devices. Nothing is stored on the server.
+- 256 KB chunks, each acknowledged by the recipient before the next is sent.
+- The recipient accepts the transfer. Small images and audio (8 MB or less) are accepted automatically.
+- SHA-256 integrity check on every file.
+- **Stored relay** (available in the client and server code): files up to 20 MB are uploaded as encrypted chunks to R2, with resumable uploads. They are deleted after delivery or after 72 hours.
 
-Voice messages
+### Previews
 
-• Tap the mic button to record in the app.
-• Live waveform and timer. Cancel with ✕, stop and send with ■.
-• Recordings up to 10 minutes. Very short recordings are discarded.
-• Sent as an audio file through the live relay, so the recipient must be online.
+- Images appear inside the chat bubble. Tap one to open it full screen.
+- Videos get an inline player with a first-frame cover.
+- Audio files and voice messages get an inline player.
+- A format the browser cannot show falls back to the Save button.
+- Files you send or receive are kept in the browser, encrypted with the same key as your chat history, so previews and Save work after a reload. They are removed when their message is pruned or deleted.
 
-File sharing
+### Security and encryption
 
-• Live relay (used by the app): any file up to 64 MB. Chunks are encrypted in the browser and forwarded between two online devices. Nothing is stored on the server.
-• 256 KB chunks, each acknowledged by the recipient before the next is sent.
-• The recipient accepts the transfer. Small images and audio (8 MB or less) are accepted automatically.
-• SHA-256 integrity check on every file.
-• Stored relay (available in the client and server code): files up to 20 MB are uploaded as encrypted chunks to R2, with resumable uploads. They are deleted after delivery or after 72 hours.
+- AES-256-GCM authenticated encryption.
+- ECDH P-256 for shared-key establishment.
+- ECDSA P-256 for device authentication.
+- SHA-256 hashing.
+- Device enrollment through a Certificate Authority. The admin approves each new device and can revoke it.
+- Non-extractable private keys stored locally.
+- Encrypted profile pictures and bios.
+- Abuse limits on the server: per-IP connection and sign-in limits, strike-based bans, and an optional edge rate limit.
 
-Previews
+### Voice calls
 
-• Images appear inside the chat bubble. Tap one to open it full screen.
-• Videos get an inline player with a first-frame cover.
-• Audio files and voice messages get an inline player.
-• A format the browser cannot show falls back to the Save button.
-• Files you send or receive are kept in the browser, encrypted with the same key as your chat history, so previews and Save work after a reload. They are removed when their message is pruned or deleted.
+- Real-time voice channels and group calls.
+- Private call invitations.
+- Opus audio encoding and decoding.
+- Encrypted audio frames.
+- Microphone mute and audio controls.
+- Participant management.
 
-Security and encryption
+### Profiles
 
-• AES-256-GCM authenticated encryption.
-• ECDH P-256 for shared-key establishment.
-• ECDSA P-256 for device authentication.
-• SHA-256 hashing.
-• Device enrollment through a Certificate Authority. The admin approves each new device and can revoke it.
-• Non-extractable private keys stored locally.
-• Encrypted profile pictures and bios.
-• Abuse limits on the server: per-IP connection and sign-in limits, strike-based bans, and an optional edge rate limit.
+- Custom profile pictures, changed from **Edit Profile**.
+- Display names.
+- Status messages.
+- Encrypted profile information and synchronization.
+- Online status from the green dot: Online, Invisible, Listening, Thinking, or a custom status. Activity shows as sleeping after 1 hour unchanged, except during voice calls.
+- Invisible shows you as offline to friends and hides your custom status. Messages they send wait until you switch back.
 
-Voice calls
+### Additional features
 
-• Real-time voice channels and group calls.
-• Private call invitations.
-• Opus audio encoding and decoding.
-• Encrypted audio frames.
-• Microphone mute and audio controls.
-• Participant management.
+- GIF search through the Worker, so the GIF provider never sees a device's IP address or the API key.
+- Custom chat backgrounds.
+- Message interaction menus.
+- Animated mascot in each chat that reflects your friend's activity, can be dragged anywhere, and reacts to failed uploads.
+- Progressive Web App support.
+- Responsive interface.
 
-Profiles
+---
 
-• Custom profile pictures, changed from Edit Profile.
-• Display names.
-• Status messages.
-• Encrypted profile information and synchronization.
-
-Additional features
-
-• GIF search through the Worker, so the GIF provider never sees a device's IP address or the API key.
-• Custom chat backgrounds.
-• Message interaction menus.
-• Progressive Web App support.
-• Responsive interface.
-
-What the server can see
+## What the server can see
 
 The server never sees message text, file contents, file names, or keys.
 
 It does see:
 
-• which device sent something to which device, and when;
-• random message ids, kept for 6 hours so unsend works;
-• each device's current activity (online, invisible, listening, thinking or in a voice call) and when it last changed. This is not encrypted, and other signed-in devices receive it;
-• for stored files: a coarse kind (image, audio or document), the encrypted size and the chunk count;
-• for live transfers: the size and chunk count while the transfer is running.
+- which device sent something to which device, and when;
+- random message ids, kept for 6 hours so unsend works;
+- each device's current activity (online, invisible, listening, thinking or in a voice call) and when it last changed. This is **not** encrypted, and other signed-in devices receive it;
+- for stored files: a coarse kind (image, audio or document), the encrypted size and the chunk count;
+- for live transfers: the size and chunk count while the transfer is running.
 
-Architecture
+---
 
+## Architecture
+
+```
 Spaghetti Chat
 │
 ├── Frontend (public)
@@ -143,60 +134,74 @@ Spaghetti Chat
     ├── Encrypted message history
     ├── Outbox
     └── Encrypted files and transfer data
+```
 
 The server handles connections, authentication, routing and activity status. Encryption and decryption are performed by the clients.
 
-Cryptographic technologies
+---
 
-Technology	Purpose
-AES-256-GCM	Authenticated encryption
-ECDH P-256	Shared-key establishment
-ECDSA P-256	Digital signatures
-SHA-256	Hashing and integrity checks
-Web Crypto API	Browser cryptographic operations
+## Cryptographic technologies
 
-Security note: Spaghetti Chat uses client-side encryption, but its current design should not be considered independently audited or equivalent to a mature end-to-end encryption protocol with forward secrecy.
+| Technology | Purpose |
+| --- | --- |
+| AES-256-GCM | Authenticated encryption |
+| ECDH P-256 | Shared-key establishment |
+| ECDSA P-256 | Digital signatures |
+| SHA-256 | Hashing and integrity checks |
+| Web Crypto API | Browser cryptographic operations |
 
-Technology stack
+**Security note:** Spaghetti Chat uses client-side encryption, but its current design should not be considered independently audited or equivalent to a mature end-to-end encryption protocol with forward secrecy.
 
-• HTML5, CSS3, JavaScript (ES Modules)
-• SVG and CSS animations (mascot)
-• Web Crypto API
-• WebSockets
-• IndexedDB
-• MediaRecorder and Web Audio (voice messages)
-• WebCodecs and AudioWorklet (voice calls)
-• Service Workers and Progressive Web App technologies
-• Cloudflare Workers, Durable Objects and R2
+---
 
-Updating the client
+## Technology stack
 
-Browsers and GitHub Pages cache scripts. After changing relay-client.js, mascot.js or profile.js, bump the version in the import in index.html (for example ./mascot.js?v=10), and make sure every copy of the page serves the same files. A device running an old client can send messages but fail to receive them.
+- HTML5, CSS3, JavaScript (ES Modules)
+- SVG and CSS animations (mascot)
+- Web Crypto API
+- WebSockets
+- IndexedDB
+- MediaRecorder and Web Audio (voice messages)
+- WebCodecs and AudioWorklet (voice calls)
+- Service Workers and Progressive Web App technologies
+- Cloudflare Workers, Durable Objects and R2
 
-Activity status needs the matching relay-worker.js, so deploy the Worker before updating the page.
+---
 
-Current limitations
+## Updating the client
+
+Browsers and GitHub Pages cache scripts. After changing `relay-client.js`, `mascot.js` or `profile.js`, bump the version in the import in `index.html` (for example `./mascot.js?v=10`), and make sure every copy of the page serves the same files. A device running an old client can send messages but fail to receive them.
+
+Activity status needs the matching `relay-worker.js`, so deploy the Worker before updating the page.
+
+---
+
+## Current limitations
 
 Spaghetti Chat is actively evolving. Some areas still need work:
 
-• Live transfers need both devices online with the page open. A transfer that is interrupted must be resent.
-• Voice messages need the recipient to be online.
-• Files received before they were stored in the browser cannot be recovered after a reload.
-• Only text messages can be edited. A friend on an older version of the page sees an edit, a reaction or a pin as a raw message.
-• The Thinking mascot also appears when a chat ends with your message and needs no reply.
-• Fully automatic upload resumption and durable transfer recovery across application restarts.
-• Forward secrecy through a ratcheting key protocol.
-• Further security auditing.
-• Improved background transfer support.
+- Live transfers need both devices online with the page open. A transfer that is interrupted must be resent.
+- Voice messages need the recipient to be online.
+- Files received before they were stored in the browser cannot be recovered after a reload.
+- Only text messages can be edited. A friend on an older version of the page sees an edit, a reaction or a pin as a raw message.
+- The Thinking mascot also appears when a chat ends with your message and needs no reply.
+- Fully automatic upload resumption and durable transfer recovery across application restarts.
+- Forward secrecy through a ratcheting key protocol.
+- Further security auditing.
+- Improved background transfer support.
 
-Project goals
+---
 
-1. Privacy: keep communication content encrypted on client devices.
-2. Security: use established browser cryptographic primitives.
-3. Reliability: maintain messaging and transfer state across temporary disconnections where supported.
-4. Efficiency: keep the application lightweight and modular.
-5. Control: maintain ownership of the application's infrastructure and architecture.
+## Project goals
 
-Development status
+1. **Privacy:** keep communication content encrypted on client devices.
+2. **Security:** use established browser cryptographic primitives.
+3. **Reliability:** maintain messaging and transfer state across temporary disconnections where supported.
+4. **Efficiency:** keep the application lightweight and modular.
+5. **Control:** maintain ownership of the application's infrastructure and architecture.
+
+---
+
+## Development status
 
 Spaghetti Chat is an actively developed project. Features and architecture may change as development continues.
