@@ -406,6 +406,11 @@ body.wall #msgs .rx.mine{
 .ps-row.on i{border:6px solid #7c3aed;background:#fff}
 .ps-row:last-child{margin-top:16px}
 .ps-row:last-child i{display:none}
+/* Keep the header name clear of the docked mascot */
+body.mc-dock #peer{max-width:calc(50% - 94px);margin-right:auto;overflow:hidden;white-space:nowrap}
+body.mc-dock #peer .av{flex:none}
+body.mc-dock #peer .mid{min-width:0;overflow:hidden}
+body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 </style>
 
 <section id="home">
@@ -474,7 +479,7 @@ body.wall #msgs .rx.mine{
 <script type="module">
 import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=4';
 import { createVoice } from './voice.js?v=10';
-import { createMascot, stateFor } from './mascot.js?v=4';
+import { createMascot, stateFor } from './mascot.js?v=6';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
 import { createProfile } from './profile.js?v=12';
@@ -594,8 +599,10 @@ async function shareAct(id) {
   catch { people.toldAct[id] = before; }
 }
 const shareActAll = () => device?.online.forEach(shareAct);
-const mascot = createMascot();
-function drawMascot() { // floating mascot for the friend whose chat is open
+const mascot = createMascot(() => open && profile.open(open));
+function drawMascot() {
+  // The chat header makes room for the docked mascot, and its name pill replaces the header name
+  document.body.classList.toggle('mc-dock', !!(open && device && !chats[open]?.mode)); // floating mascot for the friend whose chat is open
   // Your own errors show on any screen; a file error stays with its chat
   if (uploadError && Date.now() < uploadError.until && (!uploadError.to || uploadError.to === open)) return mascot.update(uploadError.to ? nick(open) : 'You', uploadError.state || 'error');
   if (!open || !device || chats[open]?.mode) return mascot.update(null);

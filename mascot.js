@@ -16,9 +16,9 @@ const INK = '#12081c';
 const ICON = { idle: '🟢', listening: '🎧', speaking: '🔊', sleep: '🌙', thinking: '🧠', error: '⚠️' };
 
 const CSS = `
-#mcFloat{position:fixed;z-index:40;left:0;top:0;pointer-events:none;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#mcFloat{position:fixed;z-index:14;left:50%;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;pointer-events:none;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #mcFloat[hidden]{display:none}
-#mcStage{width:104px;height:104px;pointer-events:auto;cursor:grab;filter:drop-shadow(0 6px 14px #0008);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#mcStage{width:48px;height:48px;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 6px 14px #0008);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #mcStage.drag{cursor:grabbing}
 #mcFloat,#mcFloat *{-webkit-tap-highlight-color:transparent!important;outline:none!important;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
 #mcFloat ::selection{background:transparent}
@@ -149,48 +149,20 @@ function startLoops() {
   }, 110);
 }
 
-export function createMascot() {
+export function createMascot(onTap) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const box = document.createElement('div');
   box.id = 'mcFloat'; box.hidden = true;
-  box.innerHTML = '<div id="mcStage" role="presentation" draggable="false"></div>';
+  box.innerHTML = '<div id="mcStage" role="button" aria-label="Open profile"></div>';
   document.body.append(box);
   const stage = box.querySelector('#mcStage'), m = draw(stage);
-  const SIZE = 104, KEY = 'mascotPos';
-  let pos = null; // { x, y } as fractions of the free space, so it survives rotation and resizing
-  try { pos = JSON.parse(localStorage.getItem(KEY)); } catch {}
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  // Docked at the top centre, inside the chat header, so it never covers messages
   function place() {
-    const w = innerWidth - SIZE, h = innerHeight - SIZE;
-    const p = pos && typeof pos.x === 'number' ? pos : { x: 1, y: 64 / Math.max(h, 1) }; // default: top right under the header
-    box.style.transform = `translate(${clamp(p.x * w, 0, w)}px,${clamp(p.y * h, 0, h)}px)`;
+    const top = document.querySelector('#chat header')?.getBoundingClientRect().top;
+    box.style.top = `${Math.max(4, top || 0) + 8}px`;
   }
   window.addEventListener('resize', place);
-  let drag = null;
-  stage.addEventListener('pointerdown', (e) => {
-    const r = box.getBoundingClientRect();
-    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false };
-    try { stage.setPointerCapture(e.pointerId); } catch {}
-    e.preventDefault();
-  });
-  stage.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return; // small wobble is still a tap
-    drag.moved = true; stage.classList.add('drag');
-    const w = innerWidth - SIZE, h = innerHeight - SIZE;
-    const x = clamp(e.clientX - drag.dx, 0, w), y = clamp(e.clientY - drag.dy, 0, h);
-    pos = { x: w ? x / w : 0, y: h ? y / h : 0 };
-    box.style.transform = `translate(${x}px,${y}px)`;
-  });
-  const end = () => {
-    if (!drag) return;
-    const { moved } = drag; drag = null; stage.classList.remove('drag');
-    if (moved) { try { localStorage.setItem(KEY, JSON.stringify(pos)); } catch {} } else m.squish(); // drag saves the spot, tap squishes
-  };
-  stage.addEventListener('pointerup', end);
-  stage.addEventListener('pointercancel', end);
-  ['contextmenu', 'selectstart', 'dragstart'].forEach((t) => stage.addEventListener(t, (e) => e.preventDefault()));
-  place();
+  stage.onclick = () => { m.squish(); onTap?.(); };
   window.addEventListener('pointermove', (e) => {
     if (box.hidden) return;
     const r = stage.getBoundingClientRect(), cl = (v) => Math.max(-1, Math.min(1, v));
@@ -198,13 +170,15 @@ export function createMascot() {
   });
   startLoops();
   return {
-    // name: friend's display name, or null to hide. state: idle | listening | speaking | sleep
+    // name: friend's display name, or null to hide. state: idle | listening | speaking | sleep ...
     update(name, st) {
-      if (!name) { box.hidden = true; return; }
+      box.hidden = !name;
+      if (!name) return;
       const k = STATES[st] ? st : 'sleep';
-      box.hidden = false;
       m.set(k);
       stage.title = `${name}: ${STATES[k].n}`;
+      box.style.zIndex = name === 'You' ? 40 : ''; // your own alerts sit above the Profile screen
+      place();
     },
   };
 }
