@@ -2,9 +2,9 @@
 
 Private messaging. Secure connections. Real-time communication.
 
-Spaghetti Chat is a privacy-focused messaging application built around encrypted communication, device-based authentication, real-time messaging, file sharing, voice messages, and group voice calls.
+Spaghetti Chat is a privacy-focused messaging application built around encrypted communication, device-based authentication, real-time messaging, file sharing, voice messages, group voice calls, and an animated mascot that shows what your friend is doing.
 
-It uses a modular JavaScript frontend and a WebSocket relay running on Cloudflare Workers and Durable Objects. Encryption and key management stay on the client side. The server only relays ciphertext.
+It uses a modular JavaScript frontend and a WebSocket relay running on Cloudflare Workers and Durable Objects. Encryption and key management stay on the client side. Message and file contents pass through the server only as ciphertext.
 
 ---
 
@@ -23,6 +23,26 @@ It uses a modular JavaScript frontend and a WebSocket relay running on Cloudflar
 - **Pinned messages:** pin up to 10 messages per chat, for both of you. A bar at the top of the chat shows the latest pin, and tapping it jumps to the message and moves on to the next pin. Pinned messages are kept when old messages are cleaned up.
 - Online and offline presence.
 - Blocking and ignoring users.
+
+### Status
+
+- Tap the green dot on your own profile to choose **Online**, **Idle**, **Listening** or **Thinking**, or to set a custom status.
+- Tap your connection status at the top of the home screen to turn Listening on or off.
+- The server keeps your current activity. After 1 hour without a change it shows as sleeping. Changing or re-picking your status, or sending a message, restarts the hour. Voice calls do not time out.
+
+### Mascot
+
+The mascot appears in an open chat and reflects your friend's activity. It starts at the top center, can be dragged anywhere, remembers its position, and squishes when tapped.
+
+| Mascot | When it shows |
+| --- | --- |
+| Idle | Friend is online |
+| Listening | Friend chose Listening |
+| Speaking | Friend is in a voice channel |
+| Thinking | Friend chose Thinking, or both are online and your last message has had no reply for over 4 minutes |
+| Away | Friend chose Idle |
+| Sleep | Friend is offline, or their activity timed out |
+| Error | A file upload, profile save or picture upload failed (8 seconds) |
 
 ### Voice messages
 
@@ -69,7 +89,7 @@ It uses a modular JavaScript frontend and a WebSocket relay running on Cloudflar
 
 ### Profiles
 
-- Custom profile pictures.
+- Custom profile pictures, changed from **Edit Profile**.
 - Display names.
 - Status messages.
 - Encrypted profile information and synchronization.
@@ -86,12 +106,13 @@ It uses a modular JavaScript frontend and a WebSocket relay running on Cloudflar
 
 ## What the server can see
 
-The server relays ciphertext and never sees message text, file contents, file names, or keys.
+The server never sees message text, file contents, file names, or keys.
 
 It does see:
 
 - which device sent something to which device, and when;
 - random message ids, kept for 6 hours so unsend works;
+- each device's current activity (online, idle, listening, thinking or in a voice call) and when it last changed. This is **not** encrypted, and other signed-in devices receive it;
 - for stored files: a coarse kind (image, audio or document), the encrypted size and the chunk count;
 - for live transfers: the size and chunk count while the transfer is running.
 
@@ -105,6 +126,7 @@ Spaghetti Chat
 ├── Frontend (public)
 │   ├── index.html
 │   ├── relay-client.js      encryption, outbox, file transfer, certificates
+│   ├── mascot.js            animated activity mascot
 │   ├── voice.js
 │   ├── profile.js
 │   ├── gif.js
@@ -112,7 +134,7 @@ Spaghetti Chat
 │   └── Other UI modules
 │
 ├── Server (Cloudflare Worker + Durable Object, kept private)
-│   ├── relay-worker.js      connections, authentication, routing, admin
+│   ├── relay-worker.js      connections, authentication, routing, activity, admin
 │   ├── relay-calls.js       voice call rooms
 │   ├── relay-bio.js         encrypted bios
 │   ├── relay-media.js       stored encrypted file chunks (R2)
@@ -131,7 +153,7 @@ Spaghetti Chat
     └── Encrypted files and transfer data
 ```
 
-The server handles connections, authentication and routing. Encryption and decryption are performed by the clients.
+The server handles connections, authentication, routing and activity status. Encryption and decryption are performed by the clients.
 
 ---
 
@@ -152,6 +174,7 @@ The server handles connections, authentication and routing. Encryption and decry
 ## Technology stack
 
 - HTML5, CSS3, JavaScript (ES Modules)
+- SVG and CSS animations (mascot)
 - Web Crypto API
 - WebSockets
 - IndexedDB
@@ -164,7 +187,9 @@ The server handles connections, authentication and routing. Encryption and decry
 
 ## Updating the client
 
-Browsers and GitHub Pages cache scripts. After changing `relay-client.js`, bump the version in the import in `index.html` (for example `./relay-client.js?v=5`), and make sure every copy of the page serves the same files. A device running an old client can send messages but fail to receive them.
+Browsers and GitHub Pages cache scripts. After changing `relay-client.js`, `mascot.js` or `profile.js`, bump the version in the import in `index.html` (for example `./mascot.js?v=10`), and make sure every copy of the page serves the same files. A device running an old client can send messages but fail to receive them.
+
+Activity status needs the matching `relay-worker.js`, so deploy the Worker before updating the page.
 
 ---
 
@@ -176,6 +201,7 @@ Spaghetti Chat is actively evolving. Some areas still need work:
 - Voice messages need the recipient to be online.
 - Files received before they were stored in the browser cannot be recovered after a reload.
 - Only text messages can be edited. A friend on an older version of the page sees an edit, a reaction or a pin as a raw message.
+- The Thinking mascot also appears when a chat ends with your message and needs no reply.
 - Fully automatic upload resumption and durable transfer recovery across application restarts.
 - Forward secrecy through a ratcheting key protocol.
 - Further security auditing.
