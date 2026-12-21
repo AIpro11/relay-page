@@ -217,5 +217,5 @@ export function createMascot() {
 // Works out the mascot state from what we know about a friend
 export function stateFor(online, act) {
   if (!online) return 'sleep';
-  return { vc: 'speaking', music: 'listening', think: 'thinking', idle: 'away' }[act] || 'idle';
+  return { vc: 'speaking', music: 'listening', think: 'thinking', idle: 'away', sleep: 'sleep' }[act] || 'idle';
 }

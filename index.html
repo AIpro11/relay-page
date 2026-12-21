@@ -442,8 +442,6 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 <button id="join">Join / Connect</button>
 <div class="lbl">Notifications</div>
 <label class="sw"><span>Notifications</span><input id="notify" type="checkbox"></label>
-<div class="lbl">Activity</div>
-<label class="sw"><span>I'm listening to music</span><input id="musicSw" type="checkbox"></label>
 <div class="lbl">Chat cleanup</div>
 <div class="card" id="cleanup"><span class="cardT">Delete messages older than</span><div class="seg" id="keep"><button data-d="30">30 days</button><button data-d="14">14 days</button><button data-d="7">7 days</button></div></div>
 <details id="setup" hidden><summary>First-time setup</summary>
@@ -479,7 +477,7 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 <script type="module">
 import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=4';
 import { createVoice } from './voice.js?v=10';
-import { createMascot, stateFor } from './mascot.js?v=9';
+import { createMascot, stateFor } from './mascot.js?v=10';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
 import { createProfile } from './profile.js?v=12';
@@ -590,15 +588,10 @@ async function shareStatus(id) {
 // ── Activity: what you are doing, sent end-to-end to friends. Drives the mascot ──
 const ACT = '\u0001act:';
 const myAct = () => { let vc = false; try { vc = voice.active(); } catch {} return vc ? 'vc' : people.mood || (people.music ? 'music' : ''); };
-async function shareAct(id) {
-  if (!vault || !people.friends?.[id] || chats[id]?.mode || !device.online.has(id)) return;
-  const mine = myAct(), before = (people.toldAct ??= {})[id];
-  if ((before ?? '') === mine) return;
-  people.toldAct[id] = mine;
-  try { await device.send(id, ACT + mine); await save(); }
-  catch { people.toldAct[id] = before; }
+// The server keeps the current activity; picked = you chose it just now, which restarts its one-hour timer
+function shareActAll(picked = false) {
+  if (vault && device?.ws?.readyState === 1) device.emit({ t: 'act', v: myAct(), picked });
 }
-const shareActAll = () => device?.online.forEach(shareAct);
 const mascot = createMascot();
 function drawMascot() {
   // The chat header makes room for the docked mascot, and its name pill replaces the header name
@@ -632,8 +625,7 @@ $('status').onclick = async () => {
 };
 async function setMood(mood) { // '' online, 'idle', 'music' listening, 'think'
   people.mood = mood; people.music = mood === 'music';
-  $('musicSw').checked = people.music;
-  drawListening(); shareActAll(); await save();
+  drawListening(); shareActAll(true); await save();
 }
 const PRESENCE = [['', '🟢', 'Online', 'idle'], ['idle', '🌙', 'Idle', 'sleep'], ['music', '🎧', 'Listening', 'listening'], ['think', '🧠', 'Thinking', 'thinking']];
 function openPresence() {
@@ -1120,7 +1112,6 @@ async function openHistory(d) {
   if (names) people = JSON.parse(new TextDecoder().decode(
     await crypto.subtle.decrypt({ name: 'AES-GCM', iv: names.iv }, key, names.ct)));
   vault = { key, store: d.store };
-  $('musicSw').checked = !!people.music;
   drawListening();
   prune();
   const old = 'chats:' + d.id; // move earlier unencrypted chats, then delete them
@@ -1213,12 +1204,7 @@ const make = () => {
         } catch { /* ignore a damaged edit */ }
         return;
       }
-      if (m.text.startsWith(ACT)) {
-        const a = m.text.slice(ACT.length);
-        (people.act ??= {})[m.from] = a === 'vc' || a === 'music' ? a : '';
-        drawMascot();
-        return save();
-      }
+      if (m.text.startsWith(ACT)) return; // older versions sent activity as a message
       if (m.text.startsWith(STATUS)) {
         (people.status ??= {})[m.from] = clean(m.text.slice(STATUS.length));
         drawList();
@@ -1234,7 +1220,7 @@ const make = () => {
       drawList(); if (open === m.from) { drawPeer(); drawComposer(); }
       return save();
     },
-    onPresence: (id, online) => { drawList(); if (open === id) drawComposer(); if (online) { tell(id); shareKey(id); shareStatus(id); shareAct(id); } },
+    onPresence: (id, online) => { drawList(); if (open === id) drawComposer(); if (online) { tell(id); shareKey(id); shareStatus(id); } },
     onUnsend: (m) => unsent(m.from, m.mid),
     onLiveOffer: (offer) => {
       const meta = device.liveMeta.get(offer.mid);
@@ -1324,10 +1310,14 @@ async function join() {
     d.connect = () => { // watch every connection, including automatic reconnects
       connect();
       d.ws.addEventListener('message', (e) => {
-        if (e.data === 'pong' || JSON.parse(e.data).t !== 'welcome') return;
+        if (e.data === 'pong') return;
+        const m = JSON.parse(e.data);
+        if (m.t === 'act') { (people.act ??= {})[m.id] = m.v; return drawMascot(); }
+        if (m.t !== 'welcome') return;
+        people.act = m.acts || {};
         waiting.remove();
         $('status').textContent = '· ' + d.id; $('banner').textContent = '';
-        setTimeout(() => { drawList(); tellAll(); friendData(); d.online.forEach(shareKey); d.online.forEach(shareStatus); d.online.forEach(shareAct); syncPfps(); });
+        setTimeout(() => { drawList(); tellAll(); friendData(); d.online.forEach(shareKey); d.online.forEach(shareStatus); shareActAll(); syncPfps(); });
       });
       d.ws.addEventListener('close', (e) => {
         $('status').textContent = '· offline'; isAdmin = false; drawAdmin();
@@ -1404,12 +1394,6 @@ async function notifyOff() {
   device?.emit({ t: 'unsub' });
   log('Notifications are off');
 }
-$('musicSw').onchange = async () => {
-  people.music = $('musicSw').checked;
-  people.mood = people.music ? 'music' : '';
-  drawListening();
-  shareActAll(); await save();
-};
 $('notify').onchange = async () => {
   const box = $('notify'), want = box.checked;
   box.disabled = true;
