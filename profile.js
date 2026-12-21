@@ -39,13 +39,13 @@ const CSS = `
 .pf-top .pf-save:disabled{opacity:.6}
 .pf-body{position:relative;z-index:1;padding:0 16px}
 .pf-head{display:flex;align-items:flex-start;gap:14px;margin-top:38px}
-.pf-av{position:relative;flex:none;width:96px;height:96px;border-radius:50%;border:3px solid #0a0720;background-size:cover;background-position:center;display:grid;place-items:center;font-size:40px;font-weight:700}
+.pf-av{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;outline:none;position:relative;flex:none;width:96px;height:96px;border-radius:50%;border:3px solid #0a0720;background-size:cover;background-position:center;display:grid;place-items:center;font-size:40px;font-weight:700}
 .pf-av i{position:absolute;right:2px;bottom:2px;width:22px;height:22px;border-radius:50%;background:#23a55a;border:4px solid #0a0720}
 .pf-av i[hidden]{display:none}
 .pf-av.own{cursor:pointer}
 .pf-av.own #pfDot{cursor:pointer}
 .pf-av.own #pfDot::before{content:'';position:absolute;inset:-12px;border-radius:50%}
-#pfDot[data-mood=idle]{background:#f5c518!important}
+#pfDot[data-mood=invisible]{background:#8a8799!important}
 #pfDot[data-mood=music]{background:#ff4fd8!important}
 #pfDot[data-mood=think]{background:#8f5cff!important}
 .pf-cam{position:absolute;right:-2px;bottom:-2px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#5b36c8;border:3px solid #0a0720}
