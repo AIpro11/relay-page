@@ -54,7 +54,8 @@ const CSS = `
 // Small microphone with a slash, shown in front of the name of someone who is muted
 const MUTED_MIC = '<svg class="mutedmic" viewBox="0 0 24 24" aria-label="Muted"><path d="M9 9v2a3 3 0 004.6 2.5M15 10.5V6a3 3 0 00-5.8-1.1M5.5 11a6.5 6.5 0 0010.6 5M18.5 11a6.500 6.500 0 01-.5 2.500M12 17.500V21M3.500 3.500l17 17"/></svg>';
 
-export function createVoice({ name, avatar, blocked, log, members = () => [], invite = async () => {} }) {
+export function createVoice({ name, avatar, blocked, log, members = () => [], invite = async () => {}, onActive = () => {} }) {
+  let lastActive = false;
   let device, call = null, room = [], minimised = false, ringing = null; // ringing = who is calling you
 
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
@@ -79,6 +80,7 @@ export function createVoice({ name, avatar, blocked, log, members = () => [], in
   });
 
   function draw() {
+    if (!!call !== lastActive) { lastActive = !!call; try { onActive(lastActive); } catch {} } // tells the app when you enter or leave a call
     screen.hidden = !call || minimised;
     const others = room.filter((id) => id !== device?.id);
     pill.hidden = call ? !minimised : !others.length;
@@ -286,6 +288,7 @@ export function createVoice({ name, avatar, blocked, log, members = () => [], in
 
   return {
     join,
+    active: () => !!call,
     attach(d) { device = d; d.onCall = (m) => handle(m).catch((e) => log('Voice: ' + e.message)); },
   };
 }

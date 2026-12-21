@@ -1,0 +1,158 @@
+// Mascot: a floating chip (and a bigger modal) that shows what a friend is doing.
+//   offline            -> sleep
+//   online             -> idle
+//   listening to music -> listening  (the friend sets this by hand in Settings)
+//   in a voice channel -> speaking
+export const STATES = {
+  idle:      { n: 'Online',             s: 'Chilling, free to chat', r: ['#b45cff', '#ff4fa8'] },
+  listening: { n: 'Listening',          s: 'Vibing to music',        r: ['#a65cff', '#ff4fd8'] },
+  speaking:  { n: 'In voice channel',   s: 'Talking in VC',          r: ['#b45cff', '#ff4fd0'] },
+  sleep:     { n: 'Offline',            s: 'Sleeping, back later',   r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
+};
+const INK = '#12081c';
+const ICON = { idle: '🟢', listening: '🎧', speaking: '🔊', sleep: '🌙' };
+
+const CSS = `
+#mcFloat{position:fixed;z-index:40;right:10px;top:calc(env(safe-area-inset-top,0px) + 64px);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;color:#fff}
+#mcFloat[hidden]{display:none}
+#mcStage{width:104px;height:104px;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 6px 14px #0008);touch-action:manipulation}
+#mcStage svg{width:100%;height:100%;overflow:visible;display:block}
+.mc-m{transform-box:view-box;transform-origin:100px 100px}
+.mc-idle{animation:mcBreathe 4s ease-in-out infinite}
+.mc-sleep{animation:mcBreathe 6s ease-in-out infinite}
+.mc-listening{animation:mcTilt 2.2s ease-in-out infinite}
+.mc-speaking{animation:mcPulse .7s ease-in-out infinite}
+.mc-look{transform-box:view-box;transform-origin:100px 100px}
+.mc-listening .mc-look{animation:mcCounter 2.2s ease-in-out infinite}
+.mc-sq{transform-box:view-box;transform-origin:100px 145px;animation:mcJelly 3.6s ease-in-out infinite}
+.mc-sq.go{animation:mcSquish .55s ease-out}
+.mc-blink{transform-box:fill-box;transform-origin:center;transition:transform .07s}
+.mc-face.bl .mc-blink{transform:scaleY(.08)}
+.mc-bar{transform-box:fill-box;transform-origin:50% 100%;transition:transform .14s ease-out;filter:drop-shadow(0 0 3px #ff78c8e6)}
+.mc-wv{animation:mcWave 1s ease-in-out infinite}
+.mc-fl{animation:mcFloat 3s ease-in-out infinite}
+@keyframes mcBreathe{50%{transform:scale(1.03)}}
+@keyframes mcPulse{50%{transform:scale(1.035)}}
+@keyframes mcTilt{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+@keyframes mcCounter{0%,100%{transform:rotate(8deg)}50%{transform:rotate(-8deg)}}
+@keyframes mcWave{0%,100%{opacity:.2}50%{opacity:1}}
+@keyframes mcFloat{50%{transform:translateY(-4px);opacity:.6}}
+@keyframes mcJelly{0%,100%{transform:scale(1,1)}25%{transform:scale(1.04,.96)}50%{transform:scale(.98,1.03)}75%{transform:scale(1.02,.98)}}
+@keyframes mcSquish{0%{transform:scale(1,1)}20%{transform:scale(1.18,.8)}45%{transform:scale(.9,1.13)}65%{transform:scale(1.06,.95)}85%{transform:scale(.98,1.02)}100%{transform:scale(1,1)}}
+@media (prefers-reduced-motion:reduce){.mc-m,.mc-look,.mc-sq,.mc-blink,.mc-bar,.mc-wv,.mc-fl{animation:none!important}}
+`;
+
+const eye = (x) => `<g class="mc-blink"><ellipse cx="${x}" cy="90" rx="5.5" ry="9" fill="${INK}"/><circle cx="${x + 1.5}" cy="85.5" r="2.2" fill="#fff"/></g>`;
+const sleepEye = (x) => `<path d="M${x - 10} 92Q${x} 104 ${x + 10} 92" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
+
+function barsMarkup() {
+  let s = '';
+  for (let i = 0; i < 21; i++) {
+    const t = i / 20, h = 16 + 25 * (1 - Math.pow(Math.abs(2 * t - 1), 1.1)), a = (145 - t * 110) * Math.PI / 180;
+    const x = 100 + 86 * Math.cos(a) - 2.5, y = 100 + 86 * Math.sin(a) - h;
+    s += `<rect class="mc-bar" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="5" height="${h.toFixed(1)}" rx="2.5" fill="hsl(${((305 + t * 105) % 360).toFixed(0)},100%,58%)"/>`;
+  }
+  return s;
+}
+
+const FACE = {
+  idle: () => eye(84) + eye(116),
+  listening: () => eye(84) + eye(116),
+  speaking: () => eye(84) + eye(116)
+    + '<path class="mc-wv" d="M146 88Q156 100 146 112" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>'
+    + '<path class="mc-wv" d="M156 80Q172 100 156 120" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" style="animation-delay:.25s"/>',
+  sleep: () => sleepEye(84) + sleepEye(116)
+    + '<text class="mc-fl" x="150" y="58" font-size="24" font-weight="800" fill="#6fd3ff">Z</text>'
+    + '<text class="mc-fl" x="166" y="44" font-size="13" font-weight="800" fill="#6fd3ff" style="animation-delay:.6s">z</text>',
+};
+
+let uid = 0;
+const roots = []; // every drawn mascot, so one timer blinks them all
+
+// One mascot drawn into `host`. Returns { set(state) }.
+function draw(host) {
+  const u = 'mc' + ++uid;
+  host.innerHTML = `<svg viewBox="0 0 200 200" role="img" aria-label="Mascot"><defs>
+    <linearGradient id="${u}d" x1="0" y1="0" x2="1" y2="1"><stop class="d1" offset="0" stop-color="#fff"/><stop class="d2" offset=".5" stop-color="#ff7ac8"/><stop class="d3" offset="1" stop-color="#ffa03a"/></linearGradient>
+    </defs><circle cx="100" cy="100" r="95" fill="#000"/>
+    <g class="mc-m"><g class="mc-sq"><rect x="55" y="55" width="90" height="90" rx="24" fill="url(#${u}d)" transform="rotate(45 100 100)"/>
+    <g class="mc-look"><g class="mc-face"></g></g></g></g><g class="mc-bars"></g></svg>`;
+  const q = (s) => host.querySelector(s);
+  const m = q('.mc-m'), face = q('.mc-face'), look = q('.mc-look'), sq = q('.mc-sq'), bars = q('.mc-bars');
+  let cur = '';
+  const api = {
+    face, bars,
+    get state() { return cur; },
+    set(k) {
+      if (!STATES[k] || k === cur) return;
+      cur = k;
+      const d = STATES[k].d || ['#fff', '#ff7ac8', '#ffa03a'];
+      face.innerHTML = FACE[k]();
+      bars.innerHTML = k === 'listening' ? barsMarkup() : '';
+      m.setAttribute('class', 'mc-m mc-' + k);
+      look.style.transform = '';
+      ['d1', 'd2', 'd3'].forEach((c, i) => q('.' + c).setAttribute('stop-color', d[i]));
+      sq.classList.remove('go'); void sq.getBoundingClientRect(); sq.classList.add('go');
+      sq.onanimationend = (e) => e.animationName === 'mcSquish' && sq.classList.remove('go');
+    },
+    aim(x, y) { if (cur !== 'listening') look.style.transform = `translate(${(x * 5 * (cur === 'sleep' ? .2 : 1)).toFixed(1)}px,${(y * 4).toFixed(1)}px)`; },
+    squish() { sq.classList.remove('go'); void sq.getBoundingClientRect(); sq.classList.add('go'); },
+  };
+  host.onclick = null;
+  roots.push(api);
+  return api;
+}
+
+let started = false;
+function startLoops() {
+  if (started) return; started = true;
+  (function blink() { // shared blink
+    roots.forEach((r) => r.face.classList.add('bl'));
+    setTimeout(() => roots.forEach((r) => r.face.classList.remove('bl')), 150);
+    setTimeout(blink, 1800 + Math.random() * 3000);
+  })();
+  setInterval(() => { // music bars bounce only while a listening mascot is on screen
+    for (const r of roots) {
+      const els = r.bars.children;
+      if (!els.length || !r.bars.isConnected || r.bars.closest('[hidden]')) continue;
+      const t = Date.now() / 1000;
+      for (let i = 0; i < els.length; i++) {
+        const beat = Math.pow(Math.max(0, Math.sin(t * 7 + (i % 3))), 2);
+        const v = .45 + .55 * (.5 + .5 * Math.sin(t * (1.3 + (i % 5) * .31) + i * 1.7)) + beat * .5;
+        els[i].style.transform = `scaleY(${v.toFixed(2)})`;
+      }
+    }
+  }, 110);
+}
+
+export function createMascot() {
+  document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
+  const box = document.createElement('div');
+  box.id = 'mcFloat'; box.hidden = true;
+  box.innerHTML = '<div id="mcStage"></div>';
+  document.body.append(box);
+  const stage = box.querySelector('#mcStage'), m = draw(stage);
+  stage.onclick = () => m.squish();
+  window.addEventListener('pointermove', (e) => {
+    if (box.hidden) return;
+    const r = stage.getBoundingClientRect(), cl = (v) => Math.max(-1, Math.min(1, v));
+    m.aim(cl((e.clientX - r.left - r.width / 2) / (innerWidth / 2)), cl((e.clientY - r.top - r.height / 2) / (innerHeight / 2)));
+  });
+  startLoops();
+  return {
+    // name: friend's display name, or null to hide. state: idle | listening | speaking | sleep
+    update(name, st) {
+      if (!name) { box.hidden = true; return; }
+      const k = STATES[st] ? st : 'sleep';
+      box.hidden = false;
+      m.set(k);
+      stage.title = `${name}: ${STATES[k].n}`;
+    },
+  };
+}
+
+// Works out the mascot state from what we know about a friend
+export function stateFor(online, act) {
+  if (!online) return 'sleep';
+  return act === 'vc' ? 'speaking' : act === 'music' ? 'listening' : 'idle';
+}
