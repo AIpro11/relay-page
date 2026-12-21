@@ -579,7 +579,7 @@ const STATUS = '\u0001status:';
 const clean = (t) => cut(t.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim(), 60);
 async function shareStatus(id) {
   if (!vault || !people.friends?.[id] || chats[id]?.mode || !device.online.has(id)) return;
-  const mine = people.myStatus || '', before = (people.toldStatus ??= {})[id];
+  const mine = (people.mood === 'invisible' ? '' : people.myStatus) || '', before = (people.toldStatus ??= {})[id];
   if ((before ?? '') === mine) return;
   people.toldStatus[id] = mine;
   try { await device.send(id, STATUS + mine); await save(); }
@@ -625,7 +625,8 @@ $('status').onclick = async () => {
 };
 async function setMood(mood) { // '' online, 'idle', 'music' listening, 'think'
   people.mood = mood; people.music = mood === 'music';
-  drawListening(); shareActAll(true); await save();
+  drawListening(); shareActAll(true); device.online.forEach(shareStatus); // Invisible clears your custom status for friends
+  await save();
 }
 const PRESENCE = [['', '🟢', 'Online', 'idle'], ['invisible', '⚫', 'Invisible', 'sleep'], ['music', '🎧', 'Listening', 'listening'], ['think', '🧠', 'Thinking', 'thinking']];
 function openPresence() {
