@@ -18,7 +18,7 @@ const ICON = { idle: '🟢', listening: '🎧', speaking: '🔊', sleep: '🌙',
 const CSS = `
 #mcFloat{position:fixed;z-index:14;left:50%;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;pointer-events:none;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #mcFloat[hidden]{display:none}
-#mcStage{width:48px;height:48px;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 6px 14px #0008);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#mcStage{width:60px;height:60px;pointer-events:auto;cursor:grab;touch-action:none;filter:drop-shadow(0 6px 14px #0008);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #mcStage.drag{cursor:grabbing}
 #mcFloat,#mcFloat *{-webkit-tap-highlight-color:transparent!important;outline:none!important;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
 #mcFloat ::selection{background:transparent}
@@ -156,13 +156,44 @@ export function createMascot(onTap) {
   box.innerHTML = '<div id="mcStage" role="button" aria-label="Open profile"></div>';
   document.body.append(box);
   const stage = box.querySelector('#mcStage'), m = draw(stage);
-  // Docked at the top centre, inside the chat header, so it never covers messages
+  // Starts docked at the top centre of the chat header; once dragged, it stays where you leave it
+  const SIZE = 60, KEY = 'mascotDrag';
+  let pos = null, drag = null; // pos: { x, y } as fractions of the free space
+  try { pos = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  const clamp = (v, hi) => Math.max(0, Math.min(hi, v));
+  function moveTo(x, y) {
+    box.style.left = `${x}px`; box.style.top = `${y}px`; box.style.transform = 'none';
+  }
   function place() {
+    if (pos && typeof pos.x === 'number') return moveTo(clamp(pos.x, 1) * (innerWidth - SIZE), clamp(pos.y, 1) * (innerHeight - SIZE));
     const top = document.querySelector('#chat header')?.getBoundingClientRect().top;
-    box.style.top = `${Math.max(4, top || 0) + 8}px`;
+    box.style.top = `${Math.max(4, top || 0) + 4}px`;
   }
   window.addEventListener('resize', place);
-  stage.onclick = () => { m.squish(); onTap?.(); };
+  stage.addEventListener('pointerdown', (e) => {
+    const r = stage.getBoundingClientRect();
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false };
+    try { stage.setPointerCapture(e.pointerId); } catch {}
+    e.preventDefault();
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return; // small wobble is still a tap
+    drag.moved = true;
+    const w = innerWidth - SIZE, h = innerHeight - SIZE;
+    const x = clamp(e.clientX - drag.dx, w), y = clamp(e.clientY - drag.dy, h);
+    pos = { x: w ? x / w : 0, y: h ? y / h : 0 };
+    moveTo(x, y);
+  });
+  const end = (e) => {
+    if (!drag) return;
+    const { moved } = drag; drag = null;
+    if (moved) { try { localStorage.setItem(KEY, JSON.stringify(pos)); } catch {} }
+    else if (e.type === 'pointerup') { m.squish(); onTap?.(); } // a tap still opens the profile
+  };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+  ['contextmenu', 'selectstart', 'dragstart'].forEach((t) => stage.addEventListener(t, (e) => e.preventDefault()));
   window.addEventListener('pointermove', (e) => {
     if (box.hidden) return;
     const r = stage.getBoundingClientRect(), cl = (v) => Math.max(-1, Math.min(1, v));

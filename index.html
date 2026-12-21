@@ -407,7 +407,7 @@ body.wall #msgs .rx.mine{
 .ps-row:last-child{margin-top:16px}
 .ps-row:last-child i{display:none}
 /* Keep the header name clear of the docked mascot */
-body.mc-dock #peer{max-width:calc(50% - 94px);margin-right:auto;overflow:hidden;white-space:nowrap}
+body.mc-dock #peer{max-width:calc(50% - 100px);margin-right:auto;overflow:hidden;white-space:nowrap}
 body.mc-dock #peer .av{flex:none}
 body.mc-dock #peer .mid{min-width:0;overflow:hidden}
 body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
@@ -479,7 +479,7 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 <script type="module">
 import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=4';
 import { createVoice } from './voice.js?v=10';
-import { createMascot, stateFor } from './mascot.js?v=6';
+import { createMascot, stateFor } from './mascot.js?v=8';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
 import { createProfile } from './profile.js?v=12';
