@@ -397,6 +397,15 @@ body.wall #msgs .rx.mine{
 }
 #status{cursor:pointer;padding:6px 2px}
 #status.music::after{content:' 🎧 Listening'}
+#presence{position:fixed;inset:0;z-index:18;background:#0008;display:flex;align-items:flex-end;justify-content:center}
+.ps-card{width:100%;max-width:560px;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;color:#fff;background:linear-gradient(160deg,#2a1458,#120c2e 60%);border:1px solid #8b5cf666;text-align:center;font-size:20px}
+.ps-card .ps-row{display:flex;gap:16px;align-items:center;text-align:left;margin:8px 0 0;padding:15px 16px;background:#ffffff0d;border:1px solid #8b5cf655;border-radius:18px;font-size:17px;color:#fff}
+.ps-row span:nth-child(2){flex:1}
+.ps-row i{width:20px;height:20px;border-radius:50%;border:2px solid #b9a5e8}
+.ps-row.on{background:#4c1d9599}
+.ps-row.on i{border:6px solid #7c3aed;background:#fff}
+.ps-row:last-child{margin-top:16px}
+.ps-row:last-child i{display:none}
 </style>
 
 <section id="home">
@@ -465,10 +474,10 @@ body.wall #msgs .rx.mine{
 <script type="module">
 import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=4';
 import { createVoice } from './voice.js?v=10';
-import { createMascot, stateFor } from './mascot.js?v=3';
+import { createMascot, stateFor } from './mascot.js?v=4';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createProfile } from './profile.js?v=11';
+import { createProfile } from './profile.js?v=12';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 import { createLinkPreview } from './link-preview.js?v=1';
 const linkPreview = createLinkPreview({ endpoint: '' }); // set endpoint to your /preview Worker route for website titles and images (see link-preview.js)
@@ -575,7 +584,7 @@ async function shareStatus(id) {
 }
 // ── Activity: what you are doing, sent end-to-end to friends. Drives the mascot ──
 const ACT = '\u0001act:';
-const myAct = () => { let vc = false; try { vc = voice.active(); } catch {} return vc ? 'vc' : people.music ? 'music' : ''; };
+const myAct = () => { let vc = false; try { vc = voice.active(); } catch {} return vc ? 'vc' : people.mood || (people.music ? 'music' : ''); };
 async function shareAct(id) {
   if (!vault || !people.friends?.[id] || chats[id]?.mode || !device.online.has(id)) return;
   const mine = myAct(), before = (people.toldAct ??= {})[id];
@@ -588,7 +597,7 @@ const shareActAll = () => device?.online.forEach(shareAct);
 const mascot = createMascot();
 function drawMascot() { // floating mascot for the friend whose chat is open
   // Your own errors show on any screen; a file error stays with its chat
-  if (uploadError && Date.now() < uploadError.until && (!uploadError.to || uploadError.to === open)) return mascot.update(uploadError.to ? nick(open) : 'You', 'error');
+  if (uploadError && Date.now() < uploadError.until && (!uploadError.to || uploadError.to === open)) return mascot.update(uploadError.to ? nick(open) : 'You', uploadError.state || 'error');
   if (!open || !device || chats[open]?.mode) return mascot.update(null);
   const online = device.online.has(open), last = chats[open]?.msgs.at(-1);
   let st = stateFor(online, people.act?.[open]);
@@ -612,10 +621,37 @@ $('status').tabIndex = 0;
 $('status').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('status').click(); } };
 $('status').onclick = async () => {
   if (!vault) return;
-  people.music = !people.music;
+  await setMood(people.music ? '' : 'music');
+};
+async function setMood(mood) { // '' online, 'idle', 'music' listening, 'think'
+  people.mood = mood; people.music = mood === 'music';
   $('musicSw').checked = people.music;
   drawListening(); shareActAll(); await save();
-};
+}
+const PRESENCE = [['', '🟢', 'Online', 'idle'], ['idle', '🌙', 'Idle', 'sleep'], ['music', '🎧', 'Listening', 'listening'], ['think', '🧠', 'Thinking', 'thinking']];
+function openPresence() {
+  if (!vault) return log('Error: join first in Settings');
+  const box = el('div', ''), card = el('div', 'ps-card'), now = people.mood || (people.music ? 'music' : '');
+  box.id = 'presence';
+  const row = (icon, label, on, tap) => {
+    const b = el('button', on ? 'ps-row on' : 'ps-row');
+    b.type = 'button';
+    b.append(el('span', '', icon), el('span', '', label), el('i', ''));
+    b.onclick = () => { box.remove(); tap(); };
+    return b;
+  };
+  card.append(el('b', '', 'Change online status'),
+    ...PRESENCE.map(([mood, icon, label, anim]) => row(icon, label, mood === now, async () => {
+      await setMood(mood);
+      profile.redraw();
+      uploadError = { to: null, state: anim, until: Date.now() + 6000 }; // play the chosen animation
+      drawMascot(); setTimeout(drawMascot, 6100);
+    })),
+    row('😊', 'Set a custom status', false, setStatus));
+  box.append(card);
+  box.onclick = (e) => { if (e.target === box) box.remove(); };
+  document.body.append(box);
+}
 function card(id, title, text, onclick) {
   const b = el('button', '');
   const av = el('div', 'av' + (device?.online.has(id) ? ' on' : ''), initial(title));
@@ -735,7 +771,7 @@ async function setPicture(file) { // called from the profile page when you tap y
 const profile = createProfile({
   device: () => device, people: () => people, nick, urls, hue, tintOf, aes, b64, unb, sha, friendData, save, log,
   ready: () => !!vault && device?.ws?.readyState === 1,
-  setName: setMyName, setStatus, setPicture, message: show, failed: () => showError(null),
+  setName: setMyName, setStatus, setPicture, message: show, failed: () => showError(null), openPresence,
 });
 $('profBtn').onclick = () => device ? profile.open(device.id) : log('Error: join first');
 // After blocking or ignoring someone, change the key so they cannot open future pictures
@@ -1363,6 +1399,7 @@ async function notifyOff() {
 }
 $('musicSw').onchange = async () => {
   people.music = $('musicSw').checked;
+  people.mood = people.music ? 'music' : '';
   drawListening();
   shareActAll(); await save();
 };

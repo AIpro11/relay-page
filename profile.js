@@ -43,6 +43,11 @@ const CSS = `
 .pf-av i{position:absolute;right:2px;bottom:2px;width:22px;height:22px;border-radius:50%;background:#23a55a;border:4px solid #0a0720}
 .pf-av i[hidden]{display:none}
 .pf-av.own{cursor:pointer}
+.pf-av.own #pfDot{cursor:pointer}
+.pf-av.own #pfDot::before{content:'';position:absolute;inset:-12px;border-radius:50%}
+#pfDot[data-mood=idle]{background:#f5c518!important}
+#pfDot[data-mood=music]{background:#ff4fd8!important}
+#pfDot[data-mood=think]{background:#8f5cff!important}
 .pf-cam{position:absolute;right:-2px;bottom:-2px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#5b36c8;border:3px solid #0a0720}
 .pf-cam svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pf-bw{position:relative;margin-top:42px;flex:0 1 auto;max-width:100%;min-width:0;filter:drop-shadow(0 0 .5px #b194ff) drop-shadow(0 0 .5px #b194ff) drop-shadow(0 5px 9px #0008)}
@@ -241,7 +246,8 @@ export function createProfile(d) {
     paint($('pfAv'), id);
     banner($('pfBan'), id);
     $('pfAv').classList.toggle('own', own);
-    $('pfAv').onclick = own ? () => picker.click() : null;
+    $('pfAv').onclick = own ? (e) => { if (e.target.id === 'pfDot') d.openPresence(); } : null; // pictures change only in Edit profile
+    $('pfDot').dataset.mood = own ? d.people().mood || '' : '';
     $('pfDot').hidden = !(own || dev.online.has(id));
     const status = own ? p.myStatus : p.status?.[id];
     $('pfBw').hidden = $('pfBub').hidden = !status && !own;

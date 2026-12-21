@@ -9,6 +9,7 @@ export const STATES = {
   speaking:  { n: 'In voice channel',   s: 'Talking in VC',          r: ['#b45cff', '#ff4fd0'] },
   thinking:  { n: 'Thinking',         s: 'Waiting on a reply' },
   error:     { n: 'Error',            s: 'Upload failed' },
+  away:      { n: 'Idle',             s: 'Away for a bit', r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
   sleep:     { n: 'Offline',            s: 'Sleeping, back later',   r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
 };
 const INK = '#12081c';
@@ -73,6 +74,7 @@ const thinkEye = (x, a, b, y1, y2, y) => `<path class="mc-to" d="M${x - 5.8} ${y
   + `<path class="mc-tc" d="M${x - 5.8} ${y + 1}Q${x} ${y + 4} ${x + 5.8} ${y + 1}" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
 
 const FACE = {
+  away: () => FACE.sleep(),
   thinking: () => thinkEye(85, 74, 96, 82.5, 81, 91) + thinkEye(126, 118, 134, 80.5, 79, 90)
     + '<text class="mc-fl" x="158" y="52" font-size="32" font-weight="800" fill="#fff" text-anchor="middle">?</text>'
     + [0, 1, 2].map((i) => `<circle class="mc-wv" cx="${157 + i * 10}" cy="136" r="3.2" fill="#fff" style="animation-delay:${i * .3}s"/>`).join(''),
@@ -210,5 +212,5 @@ export function createMascot() {
 // Works out the mascot state from what we know about a friend
 export function stateFor(online, act) {
   if (!online) return 'sleep';
-  return act === 'vc' ? 'speaking' : act === 'music' ? 'listening' : 'idle';
+  return { vc: 'speaking', music: 'listening', think: 'thinking', idle: 'away' }[act] || 'idle';
 }
