@@ -10,10 +10,11 @@ export const STATES = {
   thinking:  { n: 'Thinking',         s: 'Waiting on a reply' },
   error:     { n: 'Error',            s: 'Upload failed' },
   away:      { n: 'Idle',             s: 'Away for a bit', r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
-  sleep:     { n: 'Offline',            s: 'Sleeping, back later',   r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
+  offline:   { n: 'Offline',            s: 'Disconnected',           r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
+  sleep:     { n: 'Sleeping',           s: 'Resting / Dozing',   r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
 };
 const INK = '#12081c';
-const ICON = { idle: '🟢', listening: '🎧', speaking: '🔊', sleep: '🌙', thinking: '🧠', error: '⚠️' };
+const ICON = { idle: '🟢', listening: '🎧', speaking: '🔊', sleep: '🌙', offline: '📴', thinking: '🧠', error: '⚠️' };
 
 const CSS = `
 #mcFloat{position:fixed;z-index:14;left:50%;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;pointer-events:none;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -27,7 +28,14 @@ const CSS = `
 #mcStage svg{width:100%;height:100%;overflow:visible;display:block}
 .mc-m{transform-box:view-box;transform-origin:100px 100px}
 .mc-idle{animation:mcBreathe 4s ease-in-out infinite}
-.mc-sleep{animation:mcBreathe 6s ease-in-out infinite}
+.mc-sleep{animation:mcSway 5.8s ease-in-out infinite}
+@keyframes mcSway{0%,100%{transform:translateY(0) rotate(-1.2deg)}35%{transform:translateY(2px) rotate(1.4deg) scale(1.015,.99)}68%{transform:translateY(1px) rotate(-.5deg) scale(.995,1.01)}}
+.mc-offline{animation:mcSettle .9s cubic-bezier(.2,.75,.25,1) both}
+@keyframes mcSettle{0%{transform:scale(1,1)}22%{transform:scale(1.12,.82)}48%{transform:scale(.94,1.06)}72%{transform:scale(1.035,.96)}100%{transform:scale(1,1)}}
+.mc-open,.mc-shut{transition:opacity .17s ease}
+.mc-offline .mc-shut,.mc-sleep .mc-open{opacity:0}
+.mc-offline .settled .mc-shut,.mc-sleep .awake .mc-open{opacity:1}
+.mc-offline .settled .mc-open,.mc-sleep .awake .mc-shut{opacity:0}
 .mc-listening{animation:mcTilt 2.2s ease-in-out infinite}
 .mc-speaking{animation:mcPulse .7s ease-in-out infinite}
 .mc-error{animation:mcShake .6s ease-in-out 3}
@@ -85,7 +93,8 @@ const FACE = {
   speaking: () => eye(84) + eye(116)
     + '<path class="mc-wv" d="M146 88Q156 100 146 112" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>'
     + '<path class="mc-wv" d="M156 80Q172 100 156 120" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" style="animation-delay:.25s"/>',
-  sleep: () => sleepEye(84) + sleepEye(116)
+  offline: () => `<g class="mc-open">${eye(84)}${eye(116)}</g><g class="mc-shut">${sleepEye(84)}${sleepEye(116)}</g>`,
+  sleep: () => `<g class="mc-open">${eye(84)}${eye(116)}</g><g class="mc-shut">${sleepEye(84)}${sleepEye(116)}</g>`
     + '<text class="mc-fl" x="150" y="58" font-size="24" font-weight="800" fill="#6fd3ff">Z</text>'
     + '<text class="mc-fl" x="166" y="44" font-size="13" font-weight="800" fill="#6fd3ff" style="animation-delay:.6s">z</text>',
 };
@@ -104,6 +113,14 @@ function draw(host) {
   const q = (s) => host.querySelector(s);
   const m = q('.mc-m'), face = q('.mc-face'), look = q('.mc-look'), sq = q('.mc-sq'), bars = q('.mc-bars');
   let cur = '';
+  let timer;
+  // Sleeping: briefly wake, glance around three times, then close the eyes again
+  function doze(n) {
+    const wake = n < 3;
+    face.classList.toggle('awake', wake);
+    look.style.transform = wake ? `translate(${(Math.random() * 9 - 4.5).toFixed(1)}px,${(Math.random() * 5 - 2.5).toFixed(1)}px)` : '';
+    timer = setTimeout(doze, wake ? 420 + Math.random() * 380 : 2600 + Math.random() * 2400, wake ? n + 1 : 0);
+  }
   const api = {
     face, bars,
     get state() { return cur; },
@@ -112,6 +129,10 @@ function draw(host) {
       cur = k;
       const d = STATES[k].d || ['#fff', '#ff7ac8', '#ffa03a'];
       face.innerHTML = FACE[k]();
+      face.classList.remove('awake', 'settled');
+      clearTimeout(timer);
+      if (k === 'offline') timer = setTimeout(() => face.classList.add('settled'), 560);
+      if (k === 'sleep') timer = setTimeout(doze, 450, 0);
       bars.innerHTML = k === 'listening' ? barsMarkup() : '';
       m.setAttribute('class', 'mc-m mc-' + k);
       look.style.transform = '';
@@ -119,7 +140,7 @@ function draw(host) {
       sq.classList.remove('go'); void sq.getBoundingClientRect(); sq.classList.add('go');
       sq.onanimationend = (e) => e.animationName === 'mcSquish' && sq.classList.remove('go');
     },
-    aim(x, y) { if (cur !== 'listening') look.style.transform = `translate(${(x * 5 * (cur === 'sleep' ? .2 : 1)).toFixed(1)}px,${(y * 4).toFixed(1)}px)`; },
+    aim(x, y) { if (!['listening', 'sleep', 'offline'].includes(cur)) look.style.transform = `translate(${(x * 5).toFixed(1)}px,${(y * 4).toFixed(1)}px)`; },
     squish() { sq.classList.remove('go'); void sq.getBoundingClientRect(); sq.classList.add('go'); },
   };
   host.onclick = null;
@@ -161,6 +182,19 @@ export function createMascot() {
   let pos = null, drag = null; // pos: { x, y } as fractions of the free space
   try { pos = JSON.parse(localStorage.getItem(KEY)); } catch {}
   const clamp = (v, hi) => Math.max(0, Math.min(hi, v));
+  // More than 4 quick taps sends it to sleep for 10 seconds
+  let taps = 0, lastTap = 0, napping = null, want = 'offline';
+  function tap() {
+    const now = Date.now();
+    taps = now - lastTap < 1500 ? taps + 1 : 1;
+    lastTap = now;
+    m.squish();
+    if (taps <= 4) return;
+    taps = 0;
+    clearTimeout(napping);
+    m.set('sleep');
+    napping = setTimeout(() => { napping = null; m.set(want); }, 10000);
+  }
   function moveTo(x, y) {
     box.style.left = `${x}px`; box.style.top = `${y}px`; box.style.transform = 'none';
   }
@@ -189,7 +223,7 @@ export function createMascot() {
     if (!drag) return;
     const { moved } = drag; drag = null;
     if (moved) { try { localStorage.setItem(KEY, JSON.stringify(pos)); } catch {} }
-    else if (e.type === 'pointerup') m.squish(); // a tap only squishes
+    else if (e.type === 'pointerup') tap();
   };
   stage.addEventListener('pointerup', end);
   stage.addEventListener('pointercancel', end);
@@ -205,8 +239,9 @@ export function createMascot() {
     update(name, st) {
       box.hidden = !name;
       if (!name) return;
-      const k = STATES[st] ? st : 'sleep';
-      m.set(k);
+      const k = STATES[st] ? st : 'offline';
+      want = k;
+      if (!napping || k === 'error') m.set(k);
       stage.title = `${name}: ${STATES[k].n}`;
       box.style.zIndex = name === 'You' ? 40 : ''; // your own alerts sit above the Profile screen
       place();
@@ -216,6 +251,6 @@ export function createMascot() {
 
 // Works out the mascot state from what we know about a friend
 export function stateFor(online, act) {
-  if (!online) return 'sleep';
+  if (!online) return 'offline';
   return { vc: 'speaking', music: 'listening', think: 'thinking', idle: 'away', sleep: 'sleep' }[act] || 'idle';
 }
