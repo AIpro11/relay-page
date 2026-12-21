@@ -395,6 +395,8 @@ body.wall #msgs .rx.mine{
   padding:3px 9px;
   border-color:color-mix(in srgb,var(--wa,#8b5cf6) 70%,transparent);
 }
+#status{cursor:pointer;padding:6px 2px}
+#status.music::after{content:' 🎧 Listening'}
 </style>
 
 <section id="home">
@@ -463,10 +465,10 @@ body.wall #msgs .rx.mine{
 <script type="module">
 import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=4';
 import { createVoice } from './voice.js?v=10';
-import { createMascot, stateFor } from './mascot.js?v=2';
+import { createMascot, stateFor } from './mascot.js?v=3';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createProfile } from './profile.js?v=10';
+import { createProfile } from './profile.js?v=11';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 import { createLinkPreview } from './link-preview.js?v=1';
 const linkPreview = createLinkPreview({ endpoint: '' }); // set endpoint to your /preview Worker route for website titles and images (see link-preview.js)
@@ -585,9 +587,35 @@ async function shareAct(id) {
 const shareActAll = () => device?.online.forEach(shareAct);
 const mascot = createMascot();
 function drawMascot() { // floating mascot for the friend whose chat is open
+  // Your own errors show on any screen; a file error stays with its chat
+  if (uploadError && Date.now() < uploadError.until && (!uploadError.to || uploadError.to === open)) return mascot.update(uploadError.to ? nick(open) : 'You', 'error');
   if (!open || !device || chats[open]?.mode) return mascot.update(null);
-  mascot.update(nick(open), stateFor(device.online.has(open), people.act?.[open]));
+  const online = device.online.has(open), last = chats[open]?.msgs.at(-1);
+  let st = stateFor(online, people.act?.[open]);
+  // Thinking: both online, and your last message has had no reply for over 4 minutes
+  if (st === 'idle' && $('status').textContent !== '· offline' && last?.out && Date.now() - last.t > 4 * 60000) st = 'thinking';
+  mascot.update(nick(open), st);
 }
+let uploadError = null; // { to, until }
+function showError(to) {
+  uploadError = { to, until: Date.now() + 8000 };
+  drawMascot(); setTimeout(drawMascot, 8100);
+}
+setInterval(drawMascot, 15000);
+// Tap your status to switch Listening on or off
+function drawListening() {
+  $('status').classList.toggle('music', !!people.music);
+  $('status').setAttribute('aria-pressed', !!people.music);
+}
+$('status').setAttribute('role', 'button');
+$('status').tabIndex = 0;
+$('status').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('status').click(); } };
+$('status').onclick = async () => {
+  if (!vault) return;
+  people.music = !people.music;
+  $('musicSw').checked = people.music;
+  drawListening(); shareActAll(); await save();
+};
 function card(id, title, text, onclick) {
   const b = el('button', '');
   const av = el('div', 'av' + (device?.online.has(id) ? ' on' : ''), initial(title));
@@ -707,7 +735,7 @@ async function setPicture(file) { // called from the profile page when you tap y
 const profile = createProfile({
   device: () => device, people: () => people, nick, urls, hue, tintOf, aes, b64, unb, sha, friendData, save, log,
   ready: () => !!vault && device?.ws?.readyState === 1,
-  setName: setMyName, setStatus, setPicture, message: show,
+  setName: setMyName, setStatus, setPicture, message: show, failed: () => showError(null),
 });
 $('profBtn').onclick = () => device ? profile.open(device.id) : log('Error: join first');
 // After blocking or ignoring someone, change the key so they cannot open future pictures
@@ -1050,6 +1078,7 @@ async function openHistory(d) {
     await crypto.subtle.decrypt({ name: 'AES-GCM', iv: names.iv }, key, names.ct)));
   vault = { key, store: d.store };
   $('musicSw').checked = !!people.music;
+  drawListening();
   prune();
   const old = 'chats:' + d.id; // move earlier unencrypted chats, then delete them
   if (localStorage.getItem(old)) {
@@ -1334,6 +1363,7 @@ async function notifyOff() {
 }
 $('musicSw').onchange = async () => {
   people.music = $('musicSw').checked;
+  drawListening();
   shareActAll(); await save();
 };
 $('notify').onchange = async () => {
@@ -1401,7 +1431,10 @@ async function sendFile(file) {
     add(to, '', true, meta.mid, { id: meta.mid, attachment: meta });
     storeFile(meta.mid, file, file.name);
     log(meta.queued ? `${file.name} is queued. It will start when ${to} is online.` : `Waiting for ${to} to accept ${file.name}…`);
-  } catch (e) { log('Attachment error: ' + e.message); }
+  } catch (e) {
+    log('Attachment error: ' + e.message);
+    showError(to);
+  }
 }
 $('attachFile').onchange = async () => {
   const file = $('attachFile').files[0];

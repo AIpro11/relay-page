@@ -7,10 +7,12 @@ export const STATES = {
   idle:      { n: 'Online',             s: 'Chilling, free to chat', r: ['#b45cff', '#ff4fa8'] },
   listening: { n: 'Listening',          s: 'Vibing to music',        r: ['#a65cff', '#ff4fd8'] },
   speaking:  { n: 'In voice channel',   s: 'Talking in VC',          r: ['#b45cff', '#ff4fd0'] },
+  thinking:  { n: 'Thinking',         s: 'Waiting on a reply' },
+  error:     { n: 'Error',            s: 'Upload failed' },
   sleep:     { n: 'Offline',            s: 'Sleeping, back later',   r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
 };
 const INK = '#12081c';
-const ICON = { idle: '🟢', listening: '🎧', speaking: '🔊', sleep: '🌙' };
+const ICON = { idle: '🟢', listening: '🎧', speaking: '🔊', sleep: '🌙', thinking: '🧠', error: '⚠️' };
 
 const CSS = `
 #mcFloat{position:fixed;z-index:40;left:0;top:0;pointer-events:none;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -27,6 +29,11 @@ const CSS = `
 .mc-sleep{animation:mcBreathe 6s ease-in-out infinite}
 .mc-listening{animation:mcTilt 2.2s ease-in-out infinite}
 .mc-speaking{animation:mcPulse .7s ease-in-out infinite}
+.mc-error{animation:mcShake .6s ease-in-out 3}
+@keyframes mcShake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+.mc-tc{opacity:0}
+.mc-face.bl .mc-to{opacity:0}
+.mc-face.bl .mc-tc{opacity:1}
 .mc-look{transform-box:view-box;transform-origin:100px 100px}
 .mc-listening .mc-look{animation:mcCounter 2.2s ease-in-out infinite}
 .mc-sq{transform-box:view-box;transform-origin:100px 145px;animation:mcJelly 3.6s ease-in-out infinite}
@@ -60,7 +67,17 @@ function barsMarkup() {
   return s;
 }
 
+// Half-lidded eye with an angled brow; swaps to a closed curve while blinking
+const thinkEye = (x, a, b, y1, y2, y) => `<path class="mc-to" d="M${x - 5.8} ${y1 + 2.1}Q${x - 6.4} ${y1 + 2.1} ${x - 6.4} ${y1 + 5.2}L${x - 6.4} ${y - 3.2}Q${x - 6.4} ${y + 6} ${x} ${y + 7.5}Q${x + 6.4} ${y + 6} ${x + 6.4} ${y - 3.2}L${x + 6.4} ${y2 + 5.2}Q${x + 6.4} ${y2 + 2.1} ${x + 5.8} ${y2 + 2.1}Z" fill="${INK}"/>`
+  + `<path class="mc-to" d="M${a} ${y1}L${b} ${y2}" stroke="${INK}" stroke-width="5.5" stroke-linecap="round"/>`
+  + `<path class="mc-tc" d="M${x - 5.8} ${y + 1}Q${x} ${y + 4} ${x + 5.8} ${y + 1}" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
+
 const FACE = {
+  thinking: () => thinkEye(85, 74, 96, 82.5, 81, 91) + thinkEye(126, 118, 134, 80.5, 79, 90)
+    + '<text class="mc-fl" x="158" y="52" font-size="32" font-weight="800" fill="#fff" text-anchor="middle">?</text>'
+    + [0, 1, 2].map((i) => `<circle class="mc-wv" cx="${157 + i * 10}" cy="136" r="3.2" fill="#fff" style="animation-delay:${i * .3}s"/>`).join(''),
+  error: () => eye(84) + eye(116)
+    + `<path d="M72 80L94 74M128 80L106 74" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><circle cx="160" cy="44" r="12" fill="#ff3b3b"/><text x="160" y="50" font-size="17" font-weight="800" fill="#fff" text-anchor="middle">!</text>`,
   idle: () => eye(84) + eye(116),
   listening: () => eye(84) + eye(116),
   speaking: () => eye(84) + eye(116)

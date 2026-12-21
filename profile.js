@@ -304,6 +304,7 @@ export function createProfile(d) {
       if (!$('pedit').hidden) { paint($('peAv'), me); banner($('peBan'), me); }
     } catch (e) {
       $('pfErr').textContent = $('peErr').textContent = 'Could not update the picture: ' + e.message;
+      d.failed();
     }
   };
   $('peDn').oninput = () => emojiText($('peName'), $('peDn').value.trim() || d.device().id);
@@ -324,6 +325,7 @@ export function createProfile(d) {
       draw();
     } catch (e) {
       err.textContent = 'Could not save: ' + e.message;
+      d.failed();
     } finally { btn.disabled = false; }
   };
 
