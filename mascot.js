@@ -149,11 +149,11 @@ function startLoops() {
   }, 110);
 }
 
-export function createMascot(onTap) {
+export function createMascot() {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const box = document.createElement('div');
   box.id = 'mcFloat'; box.hidden = true;
-  box.innerHTML = '<div id="mcStage" role="button" aria-label="Open profile"></div>';
+  box.innerHTML = '<div id="mcStage" role="presentation"></div>';
   document.body.append(box);
   const stage = box.querySelector('#mcStage'), m = draw(stage);
   // Starts docked at the top centre of the chat header; once dragged, it stays where you leave it
@@ -189,7 +189,7 @@ export function createMascot(onTap) {
     if (!drag) return;
     const { moved } = drag; drag = null;
     if (moved) { try { localStorage.setItem(KEY, JSON.stringify(pos)); } catch {} }
-    else if (e.type === 'pointerup') { m.squish(); onTap?.(); } // a tap still opens the profile
+    else if (e.type === 'pointerup') m.squish(); // a tap only squishes
   };
   stage.addEventListener('pointerup', end);
   stage.addEventListener('pointercancel', end);

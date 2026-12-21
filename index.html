@@ -479,7 +479,7 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 <script type="module">
 import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=4';
 import { createVoice } from './voice.js?v=10';
-import { createMascot, stateFor } from './mascot.js?v=8';
+import { createMascot, stateFor } from './mascot.js?v=9';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
 import { createProfile } from './profile.js?v=12';
@@ -599,7 +599,7 @@ async function shareAct(id) {
   catch { people.toldAct[id] = before; }
 }
 const shareActAll = () => device?.online.forEach(shareAct);
-const mascot = createMascot(() => open && profile.open(open));
+const mascot = createMascot();
 function drawMascot() {
   // The chat header makes room for the docked mascot, and its name pill replaces the header name
   document.body.classList.toggle('mc-dock', !!(open && device && !chats[open]?.mode)); // floating mascot for the friend whose chat is open
