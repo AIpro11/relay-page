@@ -17,7 +17,10 @@ const CSS = `
 #mcFloat[hidden]{display:none}
 #mcStage{width:104px;height:104px;pointer-events:auto;cursor:grab;filter:drop-shadow(0 6px 14px #0008);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #mcStage.drag{cursor:grabbing}
-#mcStage *{user-select:none;-webkit-user-select:none;pointer-events:none}
+#mcFloat,#mcFloat *{-webkit-tap-highlight-color:transparent!important;outline:none!important;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+#mcFloat ::selection{background:transparent}
+#mcStage:focus,#mcStage:active,#mcStage *{outline:none;background:none;border:0;box-shadow:none}
+#mcStage *{pointer-events:none}
 #mcStage svg{width:100%;height:100%;overflow:visible;display:block}
 .mc-m{transform-box:view-box;transform-origin:100px 100px}
 .mc-idle{animation:mcBreathe 4s ease-in-out infinite}
@@ -131,7 +134,7 @@ export function createMascot() {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const box = document.createElement('div');
   box.id = 'mcFloat'; box.hidden = true;
-  box.innerHTML = '<div id="mcStage"></div>';
+  box.innerHTML = '<div id="mcStage" role="presentation" draggable="false"></div>';
   document.body.append(box);
   const stage = box.querySelector('#mcStage'), m = draw(stage);
   const SIZE = 104, KEY = 'mascotPos';
