@@ -467,6 +467,13 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 #dur{overscroll-behavior:contain;transition:transform .22s ease-out}
 #dur #durList button,#dur #durList button::after{transition:background-color .18s,border-color .18s,box-shadow .18s}
 #dur #durList button:active,#dur .st-acts button:active{transform:scale(.98)}
+#st #stEmo{display:grid;place-items:center;flex:none;width:38px;height:38px;padding:0;margin:0 -6px;color:#b99cff;font-size:26px;line-height:1}
+#st #stEmo *{pointer-events:none}
+#emoHost{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:transparent;color:#fff;-webkit-user-select:none;user-select:none}
+#emoHost::backdrop{background:transparent}
+#emoHost .mo-pb{visibility:hidden}
+#st :not(#stText),#dur *,#emoHost *:not(input){-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
+#st :not(#stText)::selection,#emoHost *::selection{background:transparent}
 .av.on.off::after,#stAv.off::after{background:#8a8799!important}
 </style>
 
@@ -527,10 +534,11 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 <div class="st-head"><button id="stX" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg></button><div><h2>Set your status</h2><small>Update how you're feeling</small></div><button id="stSave" type="button">Save ✓</button></div>
 <div class="st-card"><div class="st-top"><div id="stAv"></div><div class="pf-bw"><div class="pf-bub" id="stBub"></div></div></div><b id="stName"></b><small id="stSub"></small></div>
 <div class="st-title">💬 Status</div>
-<label class="st-row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM8 14q4 4 8 0M9 9h.01M15 9h.01"/></svg><input id="stText" maxlength="60" autocomplete="off" aria-label="Status" placeholder="What's on your mind?"><button id="stWipe" type="button" aria-label="Clear text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></label>
+<label class="st-row"><button id="stEmo" type="button" aria-label="Add emoji"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM8 14q4 4 8 0M9 9h.01M15 9h.01"/></svg></button><input id="stText" maxlength="60" autocomplete="off" aria-label="Status" placeholder="What's on your mind?"><button id="stWipe" type="button" aria-label="Clear text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></label>
 <button id="stClear" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5h4"/></svg><b>Clear after</b><span id="stWhen"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
 </dialog>
 <dialog id="dur" aria-label="Clear after"><hr><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5h4"/></svg>Clear after</h2><p>Choose when this status should be removed</p><div id="durList" role="radiogroup"></div><div class="st-acts"><button id="durCancel" type="button">Cancel</button><button id="durOk" type="button">OK</button></div></dialog>
+<dialog id="emoHost" aria-label="Emoji picker"></dialog>
 <div id="dlg" hidden><div class="card"><p id="dlgText"></p><small id="dlgSub"></small><input id="dlgInput" autocomplete="off" hidden><small id="dlgCount" hidden></small>
 <div class="btns"><button id="dlgCancel">Cancel</button><button id="dlgOk">OK</button></div></div></div>
 
@@ -656,7 +664,7 @@ const tellAll = () => device?.online.forEach(tell);
 
 // ── Status: short text sent end-to-end to friends, shown only while the sender is online ──
 const STATUS = '\u0001status:';
-const clean = (t) => cut(t.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim(), 60);
+const clean = (t) => cut(t.replace(/(?!\u200D)[\p{Cc}\p{Cf}]/gu, ' ').trim(), 60);
 async function shareStatus(id) {
   if (!vault || !people.friends?.[id] || chats[id]?.mode || !device.online.has(id)) return;
   const mine = (people.mood === 'invisible' || (people.statusUntil && Date.now() >= people.statusUntil) ? '' : people.myStatus) || '', before = (people.toldStatus ??= {})[id];
@@ -765,7 +773,15 @@ function clearAt(t) {
   return `${day} at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
 }
 const drawWhen = () => { $('stWhen').textContent = stPick === null ? (people.statusUntil ? clearAt(people.statusUntil) : "Don't clear") : DURATIONS.find((d) => d[2] === stPick)[1]; };
-const drawBubble = () => { $('stBub').textContent = $('stText').value || $('stText').placeholder; $('stWipe').hidden = !$('stText').value; };
+let stEmoji = '', smile; // the picked emoji takes the smiley's place and leads the status
+function drawBubble() {
+  const input = $('stText'), button = $('stEmo');
+  smile ??= button.innerHTML;
+  if (stEmoji) button.textContent = stEmoji; else button.innerHTML = smile;
+  input.maxLength = 60 - (stEmoji ? stEmoji.length + 1 : 0);
+  emojiText($('stBub'), [stEmoji, input.value].filter(Boolean).join(' ') || input.placeholder);
+  $('stWipe').hidden = !input.value && !stEmoji;
+}
 function setStatus() {
   if (!vault) return log('Error: join first in Settings');
   const id = device.id, name = people.mine || id, pron = profile.pron(id);
@@ -774,7 +790,9 @@ function setStatus() {
   $('stAv').classList.toggle('off', people.mood === 'invisible');
   $('stName').textContent = name;
   $('stSub').textContent = id + (pron ? ' • ' + pron : '');
-  $('stText').value = people.myStatus || '';
+  const saved = people.myStatus || '';
+  stEmoji = people.statusEmoji && saved.startsWith(people.statusEmoji) ? people.statusEmoji : '';
+  $('stText').value = saved.slice(stEmoji.length).trim();
   stPick = people.myStatus ? null : 1440;
   drawBubble(); drawWhen();
   $('st').showModal();
@@ -813,16 +831,19 @@ function dragEnd(e) {
 }
 $('dur').addEventListener('touchend', dragEnd);
 $('dur').addEventListener('touchcancel', dragEnd);
+for (const id of ['st', 'dur', 'emoHost']) for (const type of ['selectstart', 'contextmenu'])
+  $(id).addEventListener(type, (e) => { if (e.target.nodeName !== 'INPUT') e.preventDefault(); }); // no long-press selection or menu
 $('stText').oninput = drawBubble;
 $('stText').onkeydown = (e) => e.key === 'Enter' && $('stSave').click();
 $('stX').onclick = () => $('st').close();
-$('stWipe').onclick = (e) => { e.preventDefault(); $('stText').value = ''; drawBubble(); $('stText').focus(); };
+$('stWipe').onclick = (e) => { e.preventDefault(); $('stText').value = ''; stEmoji = ''; drawBubble(); $('stText').focus(); };
 $('durCancel').onclick = () => $('dur').close();
 $('stClear').onclick = () => { stDraft = stPick ?? (people.statusUntil ? null : 0); drawDurations(); $('dur').showModal(); };
 $('durOk').onclick = () => { stPick = stDraft; drawWhen(); $('dur').close(); };
 $('dur').onclick = (e) => { if (e.target === $('dur') && e.clientY < $('dur').getBoundingClientRect().top) $('dur').close(); };
 $('stSave').onclick = async () => {
-  people.myStatus = clean($('stText').value);
+  people.myStatus = clean([stEmoji, $('stText').value.trim()].filter(Boolean).join(' '));
+  people.statusEmoji = stEmoji;
   if (!people.myStatus) people.statusUntil = 0;
   else if (stPick !== null) people.statusUntil = stPick ? Date.now() + stPick * 60000 : 0;
   $('st').close(); drawStatus(); await save();
@@ -1954,6 +1975,26 @@ moRoot.onclick = (e) => e.target === moRoot && moClose();
     else if (dy) { moCard.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.34,1.56,.64,1)' }); moCard.style.transform = ''; }
   };
 }
+// The smiley opens the same emoji panel as the reaction "+" (hosted in a dialog so it sits above this screen)
+function emoDone() {
+  if (moRoot.parentNode !== $('emoHost')) return;
+  moRoot.hidden = true; moRoot.classList.remove('show'); moClosing = false;
+  moCard.getAnimations().forEach((a) => a.cancel()); moCard.style.transform = '';
+  document.body.append(moRoot);
+  if ($('emoHost').open) $('emoHost').close();
+}
+$('stEmo').onclick = (e) => {
+  e.preventDefault();
+  $('stText').blur();
+  $('emoHost').append(moRoot);
+  $('emoHost').showModal();
+  moRoot.hidden = false;
+  openPicker({ current: [], pick: (emoji) => { stEmoji = emoji; drawBubble(); } });
+  requestAnimationFrame(() => moRoot.classList.add('show'));
+  moCard.animate([{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'ease-out' });
+};
+$('emoHost').addEventListener('close', emoDone);
+new MutationObserver(() => moRoot.hidden && emoDone()).observe(moRoot, { attributes: true, attributeFilter: ['hidden'] });
 function openMenu(m) {
   if (chats[open]?.mode) return;
   const to = open, actions = [];
