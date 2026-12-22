@@ -432,7 +432,7 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 <section id="settings" hidden>
 <header><button id="done">←</button><span id="stitle">Settings</span></header>
 <div class="scroll">
-<textarea id="pub" placeholder="CA public key"></textarea>
+<textarea id="pub" placeholder="CA public key" hidden></textarea>
 <label class="card who"><i class="av" id="myAv"></i><span><input id="name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="your device name"><small>Account</small></span></label>
 <div class="lbl">Appearance</div>
 <button id="profBtn" type="button">My profile</button>
@@ -551,7 +551,21 @@ const log = (s) => { $('log').prepend(el('div', '', s)); $('banner').textContent
 const RELAY_URL = 'wss://private-relay.arjitnandi6.workers.dev';
 const fields = ['pub', 'name'];
 let saved = read('relay');
-try { if (location.hash) saved = { ...saved, ...JSON.parse(atob(location.hash.slice(1))) }; } catch {}
+// An invite link may supply the CA public key, but never replaces one this device already trusts
+try {
+  if (location.hash) {
+    const inv = JSON.parse(atob(location.hash.slice(1))).pub, k = JSON.parse(inv);
+    history.replaceState(null, '', location.pathname); // keep the key out of the address bar and history
+    if (k && k.kty === 'EC' && k.crv === 'P-256' && typeof k.x === 'string' && typeof k.y === 'string') {
+      if (!saved.pub) {
+        saved = { ...saved, pub: JSON.stringify({ kty: k.kty, crv: k.crv, x: k.x, y: k.y }) };
+        crypto.subtle.digest('SHA-256', new TextEncoder().encode(k.x + k.y)).then((h) =>
+          log('Invite key code: ' + [...new Uint8Array(h).slice(0, 4)].map((x) => x.toString(16).padStart(2, '0')).join('') + '. Check it with the admin before you join.'));
+      } else if (JSON.stringify(JSON.parse(saved.pub).x) !== JSON.stringify(k.x))
+        setTimeout(() => log('Ignored an invite link with a different public key. This device already trusts one.'), 0);
+    }
+  }
+} catch {}
 fields.forEach((f) => $(f).value = saved[f] || '');
 let device, busy, open = null, chats = {}, replyTo = null, editing = null, recorder = null;
 
@@ -1288,9 +1302,24 @@ const caKey = async () => {
   if (!f) throw new Error('Choose ca.json first');
   return JSON.parse(await f.text()).privateKey;
 };
+// The CA public key is not secret. Paste it here once to pin it: then no server or link can ever change it.
+const CA_PUBLIC = '{"kty":"EC","crv":"P-256","x":"7ByySBQvknSo6fPyd9hUOeoGh_qcO0bqsV7ANf1zTz0","y":"8gvEPEfRwC3AGBC-gdmCUVxxB1y_a4Wtk3m6Qbp1XMg"}';
+// Without a pinned key, a new device fetches it from the relay the first time and keeps it (the admin still has to approve the device)
+async function ensureCA() {
+  if (CA_PUBLIC) return ($('pub').value = CA_PUBLIC);
+  if ($('pub').value.trim()) return;
+  const r = await fetch(RELAY_URL.replace(/^ws/, 'http') + '/ca');
+  if (!r.ok) throw new Error('Could not get the CA public key from the relay');
+  const k = await r.json();
+  if (k.kty !== 'EC' || k.crv !== 'P-256' || typeof k.x !== 'string' || typeof k.y !== 'string' || k.d) throw new Error('The relay sent an invalid CA key');
+  $('pub').value = JSON.stringify({ kty: k.kty, crv: k.crv, x: k.x, y: k.y });
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k.x + k.y));
+  log('CA key code: ' + [...new Uint8Array(h).slice(0, 4)].map((x) => x.toString(16).padStart(2, '0')).join(''));
+}
 async function join() {
   if (busy) return; busy = true;
   try {
+    await ensureCA();
     const d = make();
     await openHistory(d);
     log('Connecting…');
@@ -2272,7 +2301,7 @@ on('ca', async () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(ca)])); a.download = 'ca.json'; a.click();
   $('pub').value = JSON.stringify(ca.publicKey);
-  log('Saved ca.json. Put the CA public key box text into the CA_PUB secret.');
+  log('Saved ca.json. Put this in the CA_PUB secret: ' + $('pub').value);
 });
 on('first', async () => {
   const d = make();
@@ -2309,7 +2338,7 @@ on('devs', async () => {
   }));
   if (!list.length) log('No other devices');
 });
-on('invite', () => log(location.origin + location.pathname + '#' + btoa(JSON.stringify({ pub: $('pub').value.trim() }))));
+on('invite', () => log(location.origin + location.pathname)); // no key needed: new devices get it from the relay and the admin approves them
 
 drawList();
 // reconnect by itself if this device is already set up
