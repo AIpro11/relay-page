@@ -412,40 +412,57 @@ body.mc-dock #peer .av{flex:none}
 body.mc-dock #peer .mid{min-width:0;overflow:hidden}
 body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 /* Set your status screen + duration sheet */
-#st,#dur{box-sizing:border-box;border:0;color:#fff;background:#0f0826;font:16px system-ui,sans-serif;margin:auto auto 0;width:100%;max-width:560px}
-#st{height:100dvh;max-height:100dvh;padding:calc(16px + env(safe-area-inset-top)) 20px 20px;overflow:auto}
-#dur{max-height:90dvh;padding:12px 18px calc(18px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;border-top:1px solid #6d3bbd}
+#st,#dur{box-sizing:border-box;border:0;color:#fff;font:16px system-ui,sans-serif;margin:auto auto 0;width:100%;max-width:560px}
+#st{height:100dvh;max-height:100dvh;padding:calc(16px + env(safe-area-inset-top)) 18px 20px;overflow:auto;background:#07021a}
+#dur{max-height:94dvh;overflow:auto;padding:10px 16px calc(16px + env(safe-area-inset-bottom));border-radius:32px 32px 0 0;border-top:1px solid #4a2d85;background:linear-gradient(#1a0f3d,#0b0522)}
 #dur[open]{animation:stUp .25s ease-out}
 @keyframes stUp{from{transform:translateY(100%)}}
 @media(prefers-reduced-motion:reduce){#dur[open]{animation:none}}
-#dur::backdrop{background:#05021099}
-#st button,#dur button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
-.st-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.st-head h2,#dur h2{margin:0;font-size:19px}
-#st #stX{width:46px;height:46px;border-radius:50%;background:#1d1040;border:1px solid #45247d;font-size:20px}
-#st #stSave,#dur #durOk{background:linear-gradient(90deg,#4b22d6,#b02cff);border-radius:30px;font-weight:700;padding:12px 18px}
-.st-card{margin:22px 0;padding:36px 20px 18px;border:1px solid #5a2f9e;border-radius:34px;background:#150b33}
+#dur::backdrop{background:#05021066}
+#st button,#dur button{box-sizing:border-box;font:inherit;color:inherit;cursor:pointer;border:0;margin:0;background:none}
+#st svg,#dur svg{flex:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.st-head{display:flex;align-items:center;gap:14px}
+.st-head div{flex:1;min-width:0}
+.st-head h2{margin:0;font-size:22px}
+.st-head small,#dur p{color:#bcaee6;font-size:13px}
+#st #stX{flex:none;display:grid;place-items:center;width:48px;height:48px;padding:0;border-radius:50%;border:1px solid #43297a;background:#120a2e}
+#st #stSave,#dur #durOk{background:linear-gradient(90deg,#4f2cf5,#b23bff);border-radius:40px;font-weight:700}
+#st #stSave{flex:none;padding:13px 26px}
+.st-card{margin:20px 0;padding:22px;border:1px solid #43297a;border-radius:34px;background:#120a30}
 .st-top{display:flex;align-items:center;gap:26px}
-#stAv{position:relative;flex:none;width:104px;height:104px;border-radius:50%;border:2px solid #c4589a;display:grid;place-items:center;font-size:40px}
-#stAv::after{content:"";position:absolute;right:2px;bottom:2px;width:22px;height:22px;border-radius:50%;background:#8b3dff;border:3px solid #150b33}
-#stBub{position:relative;flex:1;min-width:0;padding:14px 16px;border:1px solid #5a2f9e;border-radius:24px;background:#22134a;font-style:italic;overflow-wrap:anywhere}
-#stBub::before,#stBub::after{content:"";position:absolute;border-radius:50%;background:#fff}
-#stBub::before{width:16px;height:16px;left:-20px;top:-30px}
-#stBub::after{width:20px;height:20px;left:-6px;top:-14px}
-#stName{display:block;margin-top:14px;font-size:24px}
-.st-row,#st #stClear{box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;padding:18px;border:1px solid #5a2f9e;border-radius:22px;background:#190d3b;text-align:left}
-.st-row{border-color:#9a45e8;margin:10px 0 22px}
-#stText{flex:1;min-width:0;border:0;outline:0;background:none;color:#fff;font:inherit}
+#stAv{position:relative;flex:none;width:112px;height:112px;border-radius:50%;border:3px solid #c84dff;box-shadow:0 0 14px #a23cff66;display:grid;place-items:center;font-size:40px}
+#stAv::after{content:"";position:absolute;right:0;bottom:2px;width:22px;height:22px;border-radius:50%;background:#23a55a;border:4px solid #120a30}
+#stBub{position:relative;min-width:0;padding:14px 20px;border:1px solid #6a45b0;border-radius:30px;background:#24134f;font-style:italic;overflow-wrap:anywhere}
+#stBub::before,#stBub::after{content:"";position:absolute;border-radius:50%;background:#24134f;border:1px solid #6a45b0}
+#stBub::before{width:13px;height:13px;left:0;top:-22px}
+#stBub::after{width:22px;height:22px;left:17px;top:-15px}
+#stName{display:block;margin-top:14px;font-size:24px;overflow-wrap:anywhere}
+#stSub{color:#bcaee6}
+.st-title{display:flex;align-items:center;gap:10px;margin:0 6px 12px;font-size:18px;font-weight:700}
+.st-row,#st #stClear{box-sizing:border-box;display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 20px;border:1px solid #533392;border-radius:40px;background:#130a32;text-align:left}
+.st-row{margin-bottom:14px}
+.st-row>svg{color:#b99cff}
+#stText{flex:1;min-width:0;margin:0;padding:0;border:0;outline:0;background:none;color:#fff;font:inherit}
 .st-row:focus-within{box-shadow:0 0 0 2px #b96bff}
-#stWhen{margin-left:auto;font-size:13px;text-align:right}
-#dur hr{width:52px;height:5px;border:0;border-radius:3px;background:#9a55f0;margin:0 auto 16px}
-#dur h2{text-align:center;margin-bottom:18px}
-#durList{border:1px solid #45247d;border-radius:22px;margin:8px 0 22px}
-#dur #durList button{display:flex;align-items:center;gap:16px;width:100%;padding:18px;text-align:left;border:1px solid transparent;border-radius:18px}
-#dur #durList button::after{content:"";margin-left:auto;flex:none;width:16px;height:16px;border-radius:50%;border:2px solid #9a7fd0}
-#dur #durList button[aria-checked=true]{border-color:#c04cff;background:#32146b}
-#dur #durList button[aria-checked=true]::after{border-color:#c04cff;background:#fff;box-shadow:inset 0 0 0 3px #a23cff}
-#dur #durOk{width:100%;padding:18px}
+#st #stWipe{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border-radius:50%;background:#b7a6df;color:#130a32}
+#st #stWipe[hidden]{display:none}
+#st #stWipe svg{width:16px;height:16px;stroke-width:3}
+#st #stClear{border-color:#9a45e8;background:#1d0e45}
+#stWhen{margin-left:auto;color:#c4a9ff;text-align:right;font-size:15px}
+#dur hr{width:64px;height:7px;border:0;border-radius:4px;background:#b48cf5;margin:0 auto 14px}
+#dur h2{display:flex;justify-content:center;align-items:center;gap:14px;margin:0;font-size:21px}
+#dur h2 svg{width:38px;height:38px;padding:5px;box-sizing:border-box;border-radius:50%;background:#c9aaff;color:#1a0f3d;stroke-width:3}
+#dur p{text-align:center;margin:6px 0 14px}
+#durList{border:1px solid #43297a;border-radius:26px;background:#150c35;padding:4px;margin-bottom:18px}
+#dur #durList button{display:flex;align-items:center;gap:20px;width:100%;min-height:62px;padding:8px 18px;text-align:left;border:1px solid transparent;border-radius:20px}
+#durList button>svg{color:#b99cff}
+#durList small{display:block;color:#bcaee6;font-size:13px}
+#dur #durList button::after{content:"";margin-left:auto;flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #b99cff}
+#dur #durList button[aria-checked=true]{border-color:#b94cff;background:linear-gradient(90deg,#35166f,#5a1fa3)}
+#dur #durList button[aria-checked=true]::after{border-color:#c855ff;background:#fff;box-shadow:inset 0 0 0 5px #c855ff}
+.st-acts{display:flex;gap:14px}
+#dur .st-acts button{flex:1;padding:17px;border-radius:40px;font-weight:700}
+#dur #durCancel{border:1px solid #43297a;background:#120a2e}
 .av.on.off::after,#stAv.off::after{background:#8a8799!important}
 </style>
 
@@ -503,13 +520,13 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 </section>
 
 <dialog id="st" aria-label="Set your status">
-<div class="st-head"><button id="stX" type="button" aria-label="Close">✕</button><h2>Set your status</h2><button id="stSave" type="button">Save ✓</button></div>
+<div class="st-head"><button id="stX" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg></button><div><h2>Set your status</h2><small>Update how you're feeling</small></div><button id="stSave" type="button">Save ✓</button></div>
 <div class="st-card"><div class="st-top"><div id="stAv"></div><div id="stBub"></div></div><b id="stName"></b><small id="stSub"></small></div>
-<b>💬 Status</b>
-<label class="st-row">☺<input id="stText" maxlength="60" autocomplete="off" aria-label="Status" placeholder="What fictional world would you live in?"></label>
-<button id="stClear" type="button">🕒 <b>Clear after</b><span id="stWhen"></span> ›</button>
+<div class="st-title">💬 Status</div>
+<label class="st-row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM8 14q4 4 8 0M9 9h.01M15 9h.01"/></svg><input id="stText" maxlength="60" autocomplete="off" aria-label="Status" placeholder="What's on your mind?"><button id="stWipe" type="button" aria-label="Clear text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></label>
+<button id="stClear" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5h4"/></svg><b>Clear after</b><span id="stWhen"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
 </dialog>
-<dialog id="dur" aria-label="Duration"><hr><h2>🕒 Duration</h2><b>Clear after</b><div id="durList" role="radiogroup"></div><button id="durOk" type="button">OK</button></dialog>
+<dialog id="dur" aria-label="Clear after"><hr><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5h4"/></svg>Clear after</h2><p>Choose when this status should be removed</p><div id="durList" role="radiogroup"></div><div class="st-acts"><button id="durCancel" type="button">Cancel</button><button id="durOk" type="button">OK</button></div></dialog>
 <div id="dlg" hidden><div class="card"><p id="dlgText"></p><small id="dlgSub"></small><input id="dlgInput" autocomplete="off" hidden><small id="dlgCount" hidden></small>
 <div class="btns"><button id="dlgCancel">Cancel</button><button id="dlgOk">OK</button></div></div></div>
 
@@ -730,15 +747,21 @@ function drawStatus() {
     ...friends.map((id) => card(id, nick(id), people.status[id], () => profile.open(id))));
   try { profile.redraw(); } catch {} // an open profile page shows the new status right away
 }
-const DURATIONS = [['📅', '24 hours', 1440], ['🕓', '4 hours', 240], ['⏱', '1 hour', 60], ['⏱', '30 minutes', 30], ['∞', "Don't clear", 0]];
+const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const WATCH = 'M12 6a8 8 0 100 16 8 8 0 000-16zM12 10v4M10 2h4M12 2v4';
+const DURATIONS = [
+  [svg('M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01'), '24 hours', 1440],
+  [svg('M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5h4'), '4 hours', 240],
+  [svg(WATCH), '1 hour', 60], [svg(WATCH), '30 minutes', 30],
+  [svg('M12 12c-2-3-3.500-4-5.500-4a4 4 0 000 8c2 0 3.500-1 5.500-4s3.500-4 5.500-4a4 4 0 010 8c-2 0-3.500-1-5.500-4z'), "Don't clear", 0],
+];
 let stPick = 1440, stDraft = 1440; // minutes; null = keep the current expiry
 function clearAt(t) {
-  const d = new Date(t), time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  return d.toDateString() === new Date().toDateString() ? time : 'tomorrow at ' + time;
+  const d = new Date(t), day = d.toDateString() === new Date().toDateString() ? 'Today' : 'Tomorrow';
+  return `${day} at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
 }
-const durLabel = ([, name, min]) => min ? `${name} (${clearAt(Date.now() + min * 60000)})` : name;
-const drawWhen = () => { $('stWhen').textContent = stPick === null ? (people.statusUntil ? clearAt(people.statusUntil) : "Don't clear") : durLabel(DURATIONS.find((d) => d[2] === stPick)); };
-const drawBubble = () => { $('stBub').textContent = $('stText').value || $('stText').placeholder; };
+const drawWhen = () => { $('stWhen').textContent = stPick === null ? (people.statusUntil ? clearAt(people.statusUntil) : "Don't clear") : DURATIONS.find((d) => d[2] === stPick)[1]; };
+const drawBubble = () => { $('stBub').textContent = $('stText').value || $('stText').placeholder; $('stWipe').hidden = !$('stText').value; };
 function setStatus() {
   if (!vault) return log('Error: join first in Settings');
   const id = device.id, name = people.mine || id, pron = profile.pron(id);
@@ -753,16 +776,21 @@ function setStatus() {
   $('st').showModal();
 }
 function drawDurations() {
-  $('durList').replaceChildren(...DURATIONS.map((d) => {
-    const b = el('button', '', d[0] + '  ' + durLabel(d));
-    b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', d[2] === stDraft);
-    b.onclick = () => { stDraft = d[2]; drawDurations(); };
+  $('durList').replaceChildren(...DURATIONS.map(([icon, name, min]) => {
+    const b = document.createElement('button'), text = el('span', '', name);
+    b.innerHTML = icon; // fixed icon strings from DURATIONS
+    if (min) text.append(el('small', '', clearAt(Date.now() + min * 60000)));
+    b.append(text);
+    b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', min === stDraft);
+    b.onclick = () => { stDraft = min; drawDurations(); };
     return b;
   }));
 }
 $('stText').oninput = drawBubble;
 $('stText').onkeydown = (e) => e.key === 'Enter' && $('stSave').click();
 $('stX').onclick = () => $('st').close();
+$('stWipe').onclick = (e) => { e.preventDefault(); $('stText').value = ''; drawBubble(); $('stText').focus(); };
+$('durCancel').onclick = () => $('dur').close();
 $('stClear').onclick = () => { stDraft = stPick ?? (people.statusUntil ? null : 0); drawDurations(); $('dur').showModal(); };
 $('durOk').onclick = () => { stPick = stDraft; drawWhen(); $('dur').close(); };
 $('dur').onclick = (e) => { if (e.target === $('dur') && e.clientY < $('dur').getBoundingClientRect().top) $('dur').close(); };
