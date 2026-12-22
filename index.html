@@ -411,6 +411,42 @@ body.mc-dock #peer{max-width:calc(50% - 100px);margin-right:auto;overflow:hidden
 body.mc-dock #peer .av{flex:none}
 body.mc-dock #peer .mid{min-width:0;overflow:hidden}
 body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
+/* Set your status screen + duration sheet */
+#st,#dur{box-sizing:border-box;border:0;color:#fff;background:#0f0826;font:16px system-ui,sans-serif;margin:auto auto 0;width:100%;max-width:560px}
+#st{height:100dvh;max-height:100dvh;padding:calc(16px + env(safe-area-inset-top)) 20px 20px;overflow:auto}
+#dur{max-height:90dvh;padding:12px 18px calc(18px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;border-top:1px solid #6d3bbd}
+#dur[open]{animation:stUp .25s ease-out}
+@keyframes stUp{from{transform:translateY(100%)}}
+@media(prefers-reduced-motion:reduce){#dur[open]{animation:none}}
+#dur::backdrop{background:#05021099}
+#st button,#dur button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.st-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.st-head h2,#dur h2{margin:0;font-size:19px}
+#st #stX{width:46px;height:46px;border-radius:50%;background:#1d1040;border:1px solid #45247d;font-size:20px}
+#st #stSave,#dur #durOk{background:linear-gradient(90deg,#4b22d6,#b02cff);border-radius:30px;font-weight:700;padding:12px 18px}
+.st-card{margin:22px 0;padding:36px 20px 18px;border:1px solid #5a2f9e;border-radius:34px;background:#150b33}
+.st-top{display:flex;align-items:center;gap:26px}
+#stAv{position:relative;flex:none;width:104px;height:104px;border-radius:50%;border:2px solid #c4589a;display:grid;place-items:center;font-size:40px}
+#stAv::after{content:"";position:absolute;right:2px;bottom:2px;width:22px;height:22px;border-radius:50%;background:#8b3dff;border:3px solid #150b33}
+#stBub{position:relative;flex:1;min-width:0;padding:14px 16px;border:1px solid #5a2f9e;border-radius:24px;background:#22134a;font-style:italic;overflow-wrap:anywhere}
+#stBub::before,#stBub::after{content:"";position:absolute;border-radius:50%;background:#fff}
+#stBub::before{width:16px;height:16px;left:-20px;top:-30px}
+#stBub::after{width:20px;height:20px;left:-6px;top:-14px}
+#stName{display:block;margin-top:14px;font-size:24px}
+.st-row,#st #stClear{box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;padding:18px;border:1px solid #5a2f9e;border-radius:22px;background:#190d3b;text-align:left}
+.st-row{border-color:#9a45e8;margin:10px 0 22px}
+#stText{flex:1;min-width:0;border:0;outline:0;background:none;color:#fff;font:inherit}
+.st-row:focus-within{box-shadow:0 0 0 2px #b96bff}
+#stWhen{margin-left:auto;font-size:13px;text-align:right}
+#dur hr{width:52px;height:5px;border:0;border-radius:3px;background:#9a55f0;margin:0 auto 16px}
+#dur h2{text-align:center;margin-bottom:18px}
+#durList{border:1px solid #45247d;border-radius:22px;margin:8px 0 22px}
+#dur #durList button{display:flex;align-items:center;gap:16px;width:100%;padding:18px;text-align:left;border:1px solid transparent;border-radius:18px}
+#dur #durList button::after{content:"";margin-left:auto;flex:none;width:16px;height:16px;border-radius:50%;border:2px solid #9a7fd0}
+#dur #durList button[aria-checked=true]{border-color:#c04cff;background:#32146b}
+#dur #durList button[aria-checked=true]::after{border-color:#c04cff;background:#fff;box-shadow:inset 0 0 0 3px #a23cff}
+#dur #durOk{width:100%;padding:18px}
+.av.on.off::after,#stAv.off::after{background:#8a8799!important}
 </style>
 
 <section id="home">
@@ -466,6 +502,14 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 </div>
 </section>
 
+<dialog id="st" aria-label="Set your status">
+<div class="st-head"><button id="stX" type="button" aria-label="Close">✕</button><h2>Set your status</h2><button id="stSave" type="button">Save ✓</button></div>
+<div class="st-card"><div class="st-top"><div id="stAv"></div><div id="stBub"></div></div><b id="stName"></b><small id="stSub"></small></div>
+<b>💬 Status</b>
+<label class="st-row">☺<input id="stText" maxlength="60" autocomplete="off" aria-label="Status" placeholder="What fictional world would you live in?"></label>
+<button id="stClear" type="button">🕒 <b>Clear after</b><span id="stWhen"></span> ›</button>
+</dialog>
+<dialog id="dur" aria-label="Duration"><hr><h2>🕒 Duration</h2><b>Clear after</b><div id="durList" role="radiogroup"></div><button id="durOk" type="button">OK</button></dialog>
 <div id="dlg" hidden><div class="card"><p id="dlgText"></p><small id="dlgSub"></small><input id="dlgInput" autocomplete="off" hidden><small id="dlgCount" hidden></small>
 <div class="btns"><button id="dlgCancel">Cancel</button><button id="dlgOk">OK</button></div></div></div>
 
@@ -481,7 +525,7 @@ import { createVoice } from './voice.js?v=11';
 import { createMascot, stateFor } from './mascot.js?v=11';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createProfile } from './profile.js?v=13';
+import { createProfile } from './profile.js?v=14';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 import { createLinkPreview } from './link-preview.js?v=1';
 const linkPreview = createLinkPreview({ endpoint: '' }); // set endpoint to your /preview Worker route for website titles and images (see link-preview.js)
@@ -594,7 +638,7 @@ const STATUS = '\u0001status:';
 const clean = (t) => cut(t.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim(), 60);
 async function shareStatus(id) {
   if (!vault || !people.friends?.[id] || chats[id]?.mode || !device.online.has(id)) return;
-  const mine = (people.mood === 'invisible' ? '' : people.myStatus) || '', before = (people.toldStatus ??= {})[id];
+  const mine = (people.mood === 'invisible' || (people.statusUntil && Date.now() >= people.statusUntil) ? '' : people.myStatus) || '', before = (people.toldStatus ??= {})[id];
   if ((before ?? '') === mine) return;
   people.toldStatus[id] = mine;
   try { await device.send(id, STATUS + mine); await save(); }
@@ -640,7 +684,7 @@ $('status').onclick = async () => {
 };
 async function setMood(mood) { // '' online, 'idle', 'music' listening, 'think'
   people.mood = mood; people.music = mood === 'music';
-  drawListening(); shareActAll(true); device.online.forEach(shareStatus); // Invisible clears your custom status for friends
+  drawListening(); drawStatus(); shareActAll(true); device.online.forEach(shareStatus); // Invisible clears your custom status for friends
   await save();
 }
 const PRESENCE = [['', '🟢', 'Online', 'idle'], ['invisible', '⚫', 'Invisible', 'sleep'], ['music', '🎧', 'Listening', 'listening'], ['think', '🧠', 'Thinking', 'thinking']];
@@ -669,7 +713,7 @@ function openPresence() {
 }
 function card(id, title, text, onclick) {
   const b = el('button', '');
-  const av = el('div', 'av' + (device?.online.has(id) ? ' on' : ''), initial(title));
+  const av = el('div', 'av' + (device?.online.has(id) ? ' on' : '') + (id === device?.id && people.mood === 'invisible' ? ' off' : ''), initial(title));
   av.style.background = urls[id] ? `center/cover url("${urls[id]}")` : `hsl(${hue(id)} 65% 50%)`;
   if (urls[id]) av.textContent = '';
   const mid = el('div', 'mid');
@@ -686,14 +730,56 @@ function drawStatus() {
     ...friends.map((id) => card(id, nick(id), people.status[id], () => profile.open(id))));
   try { profile.redraw(); } catch {} // an open profile page shows the new status right away
 }
-async function setStatus() {
-  if (!vault) return log('Error: join first in Settings');
-  const text = await ask('Your status (leave empty to clear)', true, people.myStatus || '');
-  if (text === null) return;
-  people.myStatus = clean(text);
-  drawStatus(); await save();
-  device.online.forEach(shareStatus);
+const DURATIONS = [['📅', '24 hours', 1440], ['🕓', '4 hours', 240], ['⏱', '1 hour', 60], ['⏱', '30 minutes', 30], ['∞', "Don't clear", 0]];
+let stPick = 1440, stDraft = 1440; // minutes; null = keep the current expiry
+function clearAt(t) {
+  const d = new Date(t), time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? time : 'tomorrow at ' + time;
 }
+const durLabel = ([, name, min]) => min ? `${name} (${clearAt(Date.now() + min * 60000)})` : name;
+const drawWhen = () => { $('stWhen').textContent = stPick === null ? (people.statusUntil ? clearAt(people.statusUntil) : "Don't clear") : durLabel(DURATIONS.find((d) => d[2] === stPick)); };
+const drawBubble = () => { $('stBub').textContent = $('stText').value || $('stText').placeholder; };
+function setStatus() {
+  if (!vault) return log('Error: join first in Settings');
+  const id = device.id, name = people.mine || id, pron = profile.pron(id);
+  $('stAv').style.background = urls[id] ? `center/cover url("${urls[id]}")` : `hsl(${hue(id)} 65% 50%)`;
+  $('stAv').textContent = urls[id] ? '' : initial(name);
+  $('stAv').classList.toggle('off', people.mood === 'invisible');
+  $('stName').textContent = name;
+  $('stSub').textContent = id + (pron ? ' • ' + pron : '');
+  $('stText').value = people.myStatus || '';
+  stPick = people.myStatus ? null : 1440;
+  drawBubble(); drawWhen();
+  $('st').showModal();
+}
+function drawDurations() {
+  $('durList').replaceChildren(...DURATIONS.map((d) => {
+    const b = el('button', '', d[0] + '  ' + durLabel(d));
+    b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', d[2] === stDraft);
+    b.onclick = () => { stDraft = d[2]; drawDurations(); };
+    return b;
+  }));
+}
+$('stText').oninput = drawBubble;
+$('stText').onkeydown = (e) => e.key === 'Enter' && $('stSave').click();
+$('stX').onclick = () => $('st').close();
+$('stClear').onclick = () => { stDraft = stPick ?? (people.statusUntil ? null : 0); drawDurations(); $('dur').showModal(); };
+$('durOk').onclick = () => { stPick = stDraft; drawWhen(); $('dur').close(); };
+$('dur').onclick = (e) => { if (e.target === $('dur') && e.clientY < $('dur').getBoundingClientRect().top) $('dur').close(); };
+$('stSave').onclick = async () => {
+  people.myStatus = clean($('stText').value);
+  if (!people.myStatus) people.statusUntil = 0;
+  else if (stPick !== null) people.statusUntil = stPick ? Date.now() + stPick * 60000 : 0;
+  $('st').close(); drawStatus(); await save();
+  device.online.forEach(shareStatus);
+};
+function expireStatus() {
+  if (!vault || !people.statusUntil || Date.now() < people.statusUntil) return;
+  people.myStatus = ''; people.statusUntil = 0;
+  drawStatus(); save(); device.online.forEach(shareStatus);
+}
+setInterval(expireStatus, 15000);
+document.addEventListener('visibilitychange', expireStatus);
 
 // ── Encrypted profile pictures ──
 const PFP = '\u0001pk:';

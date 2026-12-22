@@ -336,5 +336,5 @@ export function createProfile(d) {
   };
 
   const redraw = () => { if (cur && !$('prof').hidden) draw(); };
-  return { open, sync, republish, forget, redraw };
+  return { open, sync, republish, forget, redraw, pron: (id) => mem[id]?.pron || '' };
 }
