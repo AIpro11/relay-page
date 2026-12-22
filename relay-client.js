@@ -109,6 +109,33 @@ const unseal = async (key, box, aad) => dec.decode(await crypto.subtle.decrypt(
   { name: 'AES-GCM', iv: unb64(box.iv), additionalData: enc.encode(aad) }, key, unb64(box.ct)));
 
 
+/* ───────────── Forward secrecy ─────────────
+   Every message is sealed with a fresh key from three Diffie-Hellman results:
+     ephemeral(sender) x prekey(receiver), static(sender) x prekey(receiver), ephemeral(sender) x static(receiver)
+   The sender throws its ephemeral key away at once. Each receiver makes a new signed prekey every 30 minutes and deletes
+   its private half an hour after replacing it. After that, even someone who later steals both devices' long-term keys
+   and holds a recording of the traffic cannot read the message. */
+const PRE_ROTATE = 30 * 60000, PRE_KEEP = 30 * 60000;
+const PRE_MAX_AGE = PRE_ROTATE + PRE_KEEP - 5 * 60000; // sender refuses a prekey the receiver may already have deleted
+const pubJwk = (j) => ({ kty: 'EC', crv: 'P-256', x: j.x, y: j.y });
+
+// ECDH result as bytes. The long-term key only allows deriveKey, so its result goes through an extractable AES key.
+async function dhBytes(priv, pubKey) {
+  if (priv.usages.includes('deriveBits'))
+    return new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: pubKey }, priv, 256));
+  const k = await crypto.subtle.deriveKey({ name: 'ECDH', public: pubKey }, priv, { name: 'AES-GCM', length: 256 }, true, ['encrypt']);
+  return new Uint8Array(await crypto.subtle.exportKey('raw', k));
+}
+async function fsKey(dhs, info) {
+  const ikm = new Uint8Array(dhs.reduce((n, d) => n + d.length, 0));
+  let at = 0; for (const d of dhs) { ikm.set(d, at); at += d.length; }
+  const base = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: enc.encode('spaghetti-fs-v1|' + info) },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+const preText = (p) => `${p.id}|${p.at}|${p.jwk.x}|${p.jwk.y}`;
+
 const MEDIA_PREFIX = '\u0001media:';
 const LIVE_PREFIX = '\u0001live:'; // was never defined: every incoming message crashed in receive() and live transfers could not start
 const MEDIA_LIMIT = 20 * 1024 * 1024;
@@ -137,8 +164,8 @@ const mediaIv = (base, index) => {
 const digestB64 = async (buf) => b64(await crypto.subtle.digest('SHA-256', buf));
 
 export class RelayClient {
-  constructor({ url, id, caPublicKey, onMessage, onPresence = () => {}, onUnsend = () => {}, onLiveOffer = () => {}, onLiveComplete = () => {}, onLiveProgress = () => {}, onLiveFrame = () => {}, ackTimeout = 5000 }) {
-    Object.assign(this, { url, id, caPublicKey, onMessage, onPresence, onUnsend, onLiveOffer, onLiveComplete, onLiveProgress, onLiveFrame, ackTimeout });
+  constructor({ url, id, caPublicKey, onMessage, onPresence = () => {}, onUnsend = () => {}, onLiveOffer = () => {}, onLiveComplete = () => {}, onLiveProgress = () => {}, onLiveFrame = () => {}, ackTimeout = 5000, requireFS = false }) {
+    Object.assign(this, { url, id, caPublicKey, onMessage, onPresence, onUnsend, onLiveOffer, onLiveComplete, onLiveProgress, onLiveFrame, ackTimeout, requireFS });
     this.liveMeta = new Map(); this.livePending = new Map(); this.liveReceiving = new Map(); this.liveBlobs = new Map();
     this.liveAckWaits = new Map(); this.liveAcceptWaits = new Map(); this.liveAcceptResults = new Map(); this.acked = new Set();
     this.online = new Set();
@@ -214,8 +241,9 @@ export class RelayClient {
         { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
       await this.store.set('local', this.localKey);
     }
+    await this.prekeys().catch(console.error);
     this.connect();
-    this.retry = setInterval(() => this.flushAll(), 15000);
+    this.retry = setInterval(() => { this.flushAll(); this.prekeys().catch(console.error); }, 15000);
     this.ping = setInterval(() => this.ws?.readyState === 1 && this.ws.send('ping'), 25000);
   }
 
@@ -249,6 +277,7 @@ export class RelayClient {
         .then((sig) => this.emit({ t: 'hello', cert: this.cert, sig }));
     } else if (m.t === 'welcome') {
       this.online = new Set(m.online);
+      this.prekeys(true).catch(console.error);
       this.flushAll();
       for (const peer of this.online) this.flushLive(peer);
       this.onCall?.(m);
@@ -261,7 +290,7 @@ export class RelayClient {
     } else if (m.t === 'adminResult') {
       this.adminWaits.get(m.rid)?.(m);
     } else if (m.t === 'key') {
-      this.keyWaits.get(m.to)?.(m.cert);
+      this.keyWaits.get(m.to)?.(m);
     } else if (m.t === 'ack') {
       this.acked.add(m.mid);
       this.waiting.get(m.mid)?.(true);
@@ -566,9 +595,42 @@ export class RelayClient {
       { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
 
+  // Our prekeys: make a new one when the newest is 30 minutes old, delete private halves an hour after they were made
+  prekeys(publish = false) {
+    return (this.preLock = (this.preLock || Promise.resolve()).then(async () => {
+      const now = Date.now(), recs = [];
+      for (const k of await this.store.keys('pre:')) {
+        const r = await this.store.get(k);
+        if (!r || now - r.at > PRE_ROTATE + PRE_KEEP) await this.store.del(k); else recs.push(r);
+      }
+      let cur = recs.sort((a, b) => b.at - a.at)[0], fresh = false;
+      if (!cur || now - cur.at >= PRE_ROTATE) {
+        const kp = await crypto.subtle.generateKey(EC_DH, false, ['deriveBits']);
+        const jwk = pubJwk(await crypto.subtle.exportKey('jwk', kp.publicKey));
+        cur = { id: toB64Url(crypto.getRandomValues(new Uint8Array(9))), at: now, jwk, priv: kp.privateKey };
+        await this.store.set('pre:' + cur.id, cur);
+        fresh = true;
+      }
+      if ((fresh || publish) && this.ws?.readyState === 1) {
+        const pre = { id: cur.id, at: cur.at, jwk: cur.jwk };
+        pre.sig = await sign(this.keys.sign.privateKey, preText(pre));
+        this.emit({ t: 'prekey', pre });
+      }
+    }).catch(console.error));
+  }
+
+  // Returns the peer's prekey only if it is signed by their certified key and recent
+  async checkPrekey(pre, cert) {
+    try {
+      if (!pre || typeof pre.id !== 'string' || !pre.jwk || Math.abs(Date.now() - pre.at) > PRE_MAX_AGE) return null;
+      if (pre.at > Date.now() + 5 * 60000 || !(await verify(cert.sign, pre.sig, preText(pre)))) return null;
+      return { id: pre.id, key: await crypto.subtle.importKey('jwk', pubJwk(pre.jwk), EC_DH, false, []) };
+    } catch { return null; }
+  }
+
   fetchKey(peer) {
     return new Promise((res) => {
-      const finish = (cert) => { clearTimeout(timer); this.keyWaits.delete(peer); res(cert); };
+      const finish = (reply) => { clearTimeout(timer); this.keyWaits.delete(peer); res(reply); };
       const timer = setTimeout(() => finish(null), this.ackTimeout);
       this.keyWaits.set(peer, finish);
       this.emit({ t: 'key', to: peer });
@@ -605,10 +667,26 @@ export class RelayClient {
       const [head] = await this.store.keys(`out:${peer}:`);
       if (!head) return;
       const item = await this.store.get(head);
-      const key = await this.sharedKey(peer, await this.fetchKey(peer));
-      if (!key) return; // no valid certificate for this peer yet
+      const reply = await this.fetchKey(peer);
+      const cert = reply?.cert && (await readCertificate(this.caPublicKey, reply.cert, peer));
+      if (!cert) return; // no valid certificate for this peer yet
       const text = await unseal(this.localKey, item, item.mid);
-      const box = await seal(key, text, `${this.id}|${peer}|${item.mid}`);
+      const pre = await this.checkPrekey(reply.pre, cert);
+      let box;
+      if (pre) { // forward-secret: a new ephemeral key for every attempt, never stored
+        const eph = await crypto.subtle.generateKey(EC_DH, false, ['deriveBits']);
+        const epk = pubJwk(await crypto.subtle.exportKey('jwk', eph.publicKey));
+        const theirs = await crypto.subtle.importKey('jwk', cert.dh, EC_DH, false, []);
+        const key = await fsKey([
+          await dhBytes(eph.privateKey, pre.key), await dhBytes(this.keys.dh.privateKey, pre.key), await dhBytes(eph.privateKey, theirs),
+        ], `${this.id}|${peer}|${pre.id}|${epk.x}|${epk.y}`);
+        box = { ...(await seal(key, text, `${this.id}|${peer}|${item.mid}`)), epk, pid: pre.id };
+      } else {
+        if (this.requireFS) return; // stays queued until the friend has a fresh prekey
+        const key = await this.sharedKey(peer, reply.cert);
+        if (!key) return;
+        box = await seal(key, text, `${this.id}|${peer}|${item.mid}`);
+      }
       const delivered = await new Promise((res) => {
         const finish = (ok) => { clearTimeout(timer); this.waiting.delete(item.mid); res(ok); };
         const timer = setTimeout(() => finish(false), this.ackTimeout);
@@ -623,7 +701,20 @@ export class RelayClient {
   async receive(m) {
     const seen = `seen:${m.from}:${m.mid}`;
     if (!(await this.store.get(seen))) {
-      const key = await this.sharedKey(m.from, m.cert);
+      let key;
+      if (m.epk && m.pid) {
+        const cert = m.cert && (await readCertificate(this.caPublicKey, m.cert, m.from));
+        const rec = await this.store.get('pre:' + m.pid);
+        if (!cert || !rec) return; // unknown or already deleted prekey: no ack, so the sender retries with a fresh one
+        const epk = await crypto.subtle.importKey('jwk', pubJwk(m.epk), EC_DH, false, []);
+        const theirs = await crypto.subtle.importKey('jwk', cert.dh, EC_DH, false, []);
+        key = await fsKey([
+          await dhBytes(rec.priv, epk), await dhBytes(rec.priv, theirs), await dhBytes(this.keys.dh.privateKey, epk),
+        ], `${m.from}|${this.id}|${m.pid}|${m.epk.x}|${m.epk.y}`);
+      } else {
+        if (this.requireFS) return;
+        key = await this.sharedKey(m.from, m.cert);
+      }
       if (!key) return; // invalid sender certificate
       const text = await unseal(key, m, `${m.from}|${this.id}|${m.mid}`);
       if (text.startsWith(LIVE_PREFIX)) {

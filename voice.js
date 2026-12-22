@@ -223,11 +223,10 @@ export function createVoice({ name, avatar, blocked, log, members = () => [], in
 
   async function sendKey(c, { id, cert }) {
     if (blocked(id)) return; // without our key they cannot hear us
-    const pair = await device.sharedKey(id, cert);
-    if (!pair || call !== c) return;
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(`voice|${device.id}|${id}`) }, pair, c.raw);
-    device.emit({ t: 'call-key', to: id, iv: b64(iv), ct: b64(ct) });
+    // The call key is wrapped with the friend's short-lived prekey, so a recorded call stays private after the prekey is deleted
+    const box = await device.fsSeal(id, b64(c.raw), `voice|${device.id}|${id}`);
+    if (!box || call !== c) return;
+    device.emit({ t: 'call-key', to: id, ...box });
     if (c.muted) device.emit({ t: 'call-state', muted: true });
   }
 
@@ -249,10 +248,9 @@ export function createVoice({ name, avatar, blocked, log, members = () => [], in
     else if (m.t === 'call-full') { leave(false); log('The voice channel is full'); }
     else if (m.t === 'call-key') {
       if (blocked(m.from)) return;
-      const pair = await device.sharedKey(m.from, m.cert);
-      if (!pair) return;
-      const raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(m.iv), additionalData: enc.encode(`voice|${m.from}|${device.id}`) }, pair, unb64(m.ct));
-      const key = await aes(raw);
+      const text = await device.fsOpen(m.from, m.cert, m, `voice|${m.from}|${device.id}`);
+      if (text == null) return;
+      const key = await aes(unb64(text));
       if (call !== c) return;
       addPeer(c, m.from).key = key;
       draw();
