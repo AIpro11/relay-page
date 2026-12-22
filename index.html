@@ -472,6 +472,7 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 <div id="sheet" hidden><div class="card"><i class="grip"></i><div id="sheetTitle"></div>
 <button id="ig"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 6 2 8 2 8H4s2-2 2-8M10 20a2 2 0 004 0M3 3l18 18"/></svg><span></span></button>
 <button id="bl" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM6 6l12 12"/></svg><span></span></button>
+<button id="dc" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Delete chat</span></button>
 <button id="cx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Cancel</span></button></div></div>
 
 <script type="module">
@@ -899,6 +900,7 @@ function menu(id) {
   $('bl').lastElementChild.textContent = mode === 'blocked' ? 'Unblock' : 'Block';
   $('ig').onclick = () => setMode(id, mode === 'ignored' ? null : 'ignored');
   $('bl').onclick = () => setMode(id, mode === 'blocked' ? null : 'blocked');
+  $('dc').onclick = () => deleteChat(id);
   const card = $('sheet').firstElementChild;
   card.getAnimations().forEach((a) => a.cancel());
   card.style.transform = '';
@@ -950,6 +952,20 @@ document.addEventListener('pointerdown', (e) => {
 $('find').oninput = () => drawList();
 $('cx').onclick = closeSheet;
 $('sheet').onclick = (e) => e.target === $('sheet') && closeSheet();
+// Delete chat: removes it from this device only. Your friend keeps their copy.
+async function deleteChat(id) {
+  closeSheet();
+  if (!vault) return log('Error: join first in Settings');
+  if (!(await ask(`Delete your chat with ${nick(id)}? This only removes it from this device.`))) return;
+  const c = chats[id];
+  if (c?.mode) chats[id] = { msgs: [], mode: c.mode }; else delete chats[id]; // a block or ignore stays in force
+  for (const k of await device.store.keys(`out:${id}:`)) await device.store.del(k); // unsent messages too
+  if (open === id) { open = null; page('home'); }
+  drawList(); drawMascot();
+  await save();
+  sweepFiles(); // pictures, videos and voice notes from this chat
+  log(`Deleted chat with ${nick(id)}`);
+}
 // Ignore and block both: their messages are dropped, nothing is queued to them, the message bar becomes read only
 async function setMode(id, mode) {
   closeSheet();
