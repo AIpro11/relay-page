@@ -53,6 +53,7 @@ It uses a modular JavaScript frontend and a WebSocket relay running on Cloudflar
 - ECDH P-256 for shared-key establishment.
 - ECDSA P-256 for device authentication.
 - SHA-256 hashing.
+- **Forward secrecy:** every message uses a fresh key built from an ephemeral key and a signed prekey that each device renews every 30 minutes and deletes an hour after creating it (HKDF-SHA256 over three ECDH results). Stolen long-term keys cannot read messages or voice calls older than about an hour. Each call also gets a new random key, which is shared with participants through the same scheme.
 - Device enrollment through a Certificate Authority. The admin approves each new device and can revoke it.
 - Non-extractable private keys stored locally.
 - Encrypted profile pictures and bios.
@@ -95,6 +96,7 @@ It does see:
 
 - which device sent something to which device, and when;
 - random message ids, kept for 6 hours so unsend works;
+- each device's current signed public prekey (public keys only);
 - each device's current activity (online, invisible, listening, thinking or in a voice call) and when it last changed. This is **not** encrypted, and other signed-in devices receive it;
 - for stored files: a coarse kind (image, audio or document), the encrypted size and the chunk count;
 - for live transfers: the size and chunk count while the transfer is running.
@@ -150,7 +152,7 @@ The server handles connections, authentication, routing and activity status. Enc
 | SHA-256 | Hashing and integrity checks |
 | Web Crypto API | Browser cryptographic operations |
 
-**Security note:** Spaghetti Chat uses client-side encryption, but its current design should not be considered independently audited or equivalent to a mature end-to-end encryption protocol with forward secrecy.
+**Security note:** Spaghetti Chat uses client-side encryption with rotating prekeys for forward secrecy, but its design has not been independently audited and is not a full Double Ratchet protocol. Messages are protected against later key theft only once the receiver's prekey has been deleted (up to an hour), and there is no post-compromise recovery.
 
 ---
 
@@ -172,7 +174,7 @@ The server handles connections, authentication, routing and activity status. Enc
 
 Browsers and GitHub Pages cache scripts. After changing `relay-client.js`, `mascot.js` or `profile.js`, bump the version in the import in `index.html` (for example `./mascot.js?v=10`), and make sure every copy of the page serves the same files. A device running an old client can send messages but fail to receive them.
 
-Activity status needs the matching `relay-worker.js`, so deploy the Worker before updating the page.
+Activity status and forward secrecy need the matching `relay-worker.js`, so deploy the Worker before updating the page. Forward secrecy is off for a friend who has not updated yet. Once everyone has, pass `requireFS: true` when creating the `RelayClient` so a missing prekey can never downgrade a chat.
 
 ---
 
@@ -186,7 +188,7 @@ Spaghetti Chat is actively evolving. Some areas still need work:
 - Only text messages can be edited. A friend on an older version of the page sees an edit, a reaction or a pin as a raw message.
 - The Thinking mascot also appears when a chat ends with your message and needs no reply.
 - Fully automatic upload resumption and durable transfer recovery across application restarts.
-- Forward secrecy through a ratcheting key protocol.
+- Per-message ratcheting (Double Ratchet) and post-compromise recovery. Locally stored history is not covered by the prekey scheme.
 - Further security auditing.
 - Improved background transfer support.
 
