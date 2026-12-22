@@ -429,13 +429,9 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 #st #stSave,#dur #durOk{background:linear-gradient(90deg,#4f2cf5,#b23bff);border-radius:40px;font-weight:700}
 #st #stSave{flex:none;width:auto;min-width:0;padding:13px 22px;white-space:nowrap}
 .st-card{margin:20px 0;padding:22px;border:1px solid #43297a;border-radius:34px;background:#120a30}
-.st-top{display:flex;align-items:center;gap:26px}
+.st-top{display:flex;align-items:center;gap:14px}
 #stAv{position:relative;flex:none;width:112px;height:112px;border-radius:50%;border:3px solid #c84dff;box-shadow:0 0 14px #a23cff66;display:grid;place-items:center;font-size:40px}
 #stAv::after{content:"";position:absolute;right:0;bottom:2px;width:22px;height:22px;border-radius:50%;background:#23a55a;border:4px solid #120a30}
-#stBub{position:relative;min-width:0;padding:14px 20px;border:1px solid #6a45b0;border-radius:30px;background:#24134f;font-style:italic;overflow-wrap:anywhere}
-#stBub::before,#stBub::after{content:"";position:absolute;border-radius:50%;background:#24134f;border:1px solid #6a45b0}
-#stBub::before{width:13px;height:13px;left:0;top:-22px}
-#stBub::after{width:22px;height:22px;left:17px;top:-15px}
 #stName{display:block;margin-top:14px;font-size:24px;overflow-wrap:anywhere}
 #stSub{color:#bcaee6}
 .st-title{display:flex;align-items:center;gap:10px;margin:0 6px 12px;font-size:18px;font-weight:700}
@@ -521,7 +517,7 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 
 <dialog id="st" aria-label="Set your status">
 <div class="st-head"><button id="stX" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg></button><div><h2>Set your status</h2><small>Update how you're feeling</small></div><button id="stSave" type="button">Save ✓</button></div>
-<div class="st-card"><div class="st-top"><div id="stAv"></div><div id="stBub"></div></div><b id="stName"></b><small id="stSub"></small></div>
+<div class="st-card"><div class="st-top"><div id="stAv"></div><div class="pf-bw"><div class="pf-bub" id="stBub"></div></div></div><b id="stName"></b><small id="stSub"></small></div>
 <div class="st-title">💬 Status</div>
 <label class="st-row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM8 14q4 4 8 0M9 9h.01M15 9h.01"/></svg><input id="stText" maxlength="60" autocomplete="off" aria-label="Status" placeholder="What's on your mind?"><button id="stWipe" type="button" aria-label="Clear text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></label>
 <button id="stClear" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5h4"/></svg><b>Clear after</b><span id="stWhen"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
