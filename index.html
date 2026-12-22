@@ -461,6 +461,12 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 #dur #durCancel{border:1px solid #43297a;background:#120a2e}
 #st{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20420%20240%27%20preserveAspectRatio%3D%27none%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%270%27%20y2%3D%271%27%3E%3Cstop%20stop-color%3D%27%235b22b0%27%20stop-opacity%3D%27.55%27/%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%232a0f60%27%20stop-opacity%3D%27.15%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d%3D%27M0%2045C50%2065%20100%20125%20190%20130S330%2020%20420%2010V240H0Z%27%20fill%3D%27url%28%23g%29%27/%3E%3Cpath%20d%3D%27M0%2045C50%2065%20100%20125%20190%20130S330%2020%20420%2010%27%20fill%3D%27none%27%20stroke%3D%27%23a855f7%27%20stroke-width%3D%277%27%20opacity%3D%27.18%27/%3E%3Cpath%20d%3D%27M0%2045C50%2065%20100%20125%20190%20130S330%2020%20420%2010%27%20fill%3D%27none%27%20stroke%3D%27%23b46cff%27%20stroke-width%3D%271.5%27%20opacity%3D%27.8%27/%3E%3Cpath%20d%3D%27M0%20125C40%20115%2060%2080%2095%2080S180%20135%20260%20135S370%20110%20420%20105V240H0Z%27%20fill%3D%27url%28%23g%29%27/%3E%3C/svg%3E") bottom/100% 22% no-repeat,linear-gradient(#07021a 45%,#1b0a3d)}
 #st .st-card{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%2060%27%20preserveAspectRatio%3D%27none%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27s%27%20gradientUnits%3D%27userSpaceOnUse%27%20x1%3D%275%27%20y1%3D%2755%27%20x2%3D%27100%27%20y2%3D%270%27%3E%3Cstop%20stop-color%3D%27%23fff%27/%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23a855f7%27%20stop-opacity%3D%270%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d%3D%27M5%2055L100%200%27%20stroke%3D%27url%28%23s%29%27%20stroke-width%3D%271.5%27/%3E%3Ccircle%20cx%3D%275%27%20cy%3D%2755%27%20r%3D%272.5%27%20fill%3D%27%23fff%27/%3E%3C/svg%3E") right 36px top 8px/64px 34px no-repeat,url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20420%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%270%27%20y2%3D%271%27%3E%3Cstop%20stop-color%3D%27%235b22b0%27%20stop-opacity%3D%27.55%27/%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%232a0f60%27%20stop-opacity%3D%27.15%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d%3D%27M0%20100C60%20100%20100%2095%20140%2075S200%2055%20250%2055S310%2010%20350%2012S400%2035%20420%2040V100H0Z%27%20fill%3D%27url%28%23g%29%27/%3E%3Cpath%20d%3D%27M0%20100C60%20100%20100%2095%20140%2075S200%2055%20250%2055S310%2010%20350%2012S400%2035%20420%2040%27%20fill%3D%27none%27%20stroke%3D%27%23a855f7%27%20stroke-width%3D%277%27%20opacity%3D%27.18%27/%3E%3Cpath%20d%3D%27M0%20100C60%20100%20100%2095%20140%2075S200%2055%20250%2055S310%2010%20350%2012S400%2035%20420%2040%27%20fill%3D%27none%27%20stroke%3D%27%23b46cff%27%20stroke-width%3D%271.5%27%20opacity%3D%27.8%27/%3E%3Cpath%20d%3D%27M60%20100C130%2095%20150%2055%20195%2055S300%20100%20420%20100H60Z%27%20fill%3D%27%231c0c45%27/%3E%3C/svg%3E") right bottom/70% 52px no-repeat,#120a30}
+#st,#st *,#dur,#dur *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#st #stText{-webkit-user-select:text;user-select:text}
+#st button:focus:not(:focus-visible),#dur button:focus:not(:focus-visible){outline:none}
+#dur{overscroll-behavior:contain;transition:transform .22s ease-out}
+#dur #durList button,#dur #durList button::after{transition:background-color .18s,border-color .18s,box-shadow .18s}
+#dur #durList button:active,#dur .st-acts button:active{transform:scale(.98)}
 .av.on.off::after,#stAv.off::after{background:#8a8799!important}
 </style>
 
@@ -780,10 +786,33 @@ function drawDurations() {
     if (min) text.append(el('small', '', clearAt(Date.now() + min * 60000)));
     b.append(text);
     b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', min === stDraft);
-    b.onclick = () => { stDraft = min; drawDurations(); };
+    b.onclick = () => { stDraft = min; for (const o of $('durList').children) o.setAttribute('aria-checked', o === b); };
     return b;
   }));
 }
+// Swipe the sheet down to close it
+let dragFrom = null, dragBy = 0;
+$('dur').addEventListener('touchstart', (e) => { dragFrom = $('dur').scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null; dragBy = 0; }, { passive: true });
+$('dur').addEventListener('touchmove', (e) => {
+  if (dragFrom === null) return;
+  dragBy = Math.max(0, e.touches[0].clientY - dragFrom);
+  if (!dragBy) return;
+  e.preventDefault();
+  $('dur').style.transition = 'none';
+  $('dur').style.transform = `translateY(${dragBy}px)`;
+}, { passive: false });
+function dragEnd(e) {
+  if (dragFrom === null) return;
+  dragFrom = null;
+  const sheet = $('dur');
+  sheet.style.transition = '';
+  if (e.type === 'touchend' && dragBy > 80) {
+    sheet.style.transform = 'translateY(100%)';
+    setTimeout(() => { sheet.close(); sheet.style.transform = ''; }, 220);
+  } else sheet.style.transform = '';
+}
+$('dur').addEventListener('touchend', dragEnd);
+$('dur').addEventListener('touchcancel', dragEnd);
 $('stText').oninput = drawBubble;
 $('stText').onkeydown = (e) => e.key === 'Enter' && $('stSave').click();
 $('stX').onclick = () => $('st').close();
