@@ -395,7 +395,7 @@ body.wall #msgs .rx.mine{
   padding:3px 9px;
   border-color:color-mix(in srgb,var(--wa,#8b5cf6) 70%,transparent);
 }
-#status{cursor:pointer;padding:6px 2px}
+#status{padding:6px 2px}
 #presence{position:fixed;inset:0;z-index:18;background:#0008;display:flex;align-items:flex-end;justify-content:center}
 .ps-card{width:100%;max-width:560px;max-height:92dvh;overflow:auto;box-sizing:border-box;padding:8px 14px calc(22px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;color:#fff;background:linear-gradient(160deg,#2c1260,#170b33 45%,#120a28);border:1px solid #8b5cf666;border-bottom:0;font:17px system-ui,sans-serif}
 .ps-grip{display:block;width:40px;height:5px;border-radius:9px;background:#c4a6ff;margin:0 auto 6px}
@@ -691,7 +691,14 @@ async function shareStatus(id) {
 }
 // ── Activity: what you are doing, sent end-to-end to friends. Drives the mascot ──
 const ACT = '\u0001act:';
-const myAct = () => { let vc = false; try { vc = voice.active(); } catch {} return (people.mood === 'invisible' || people.mood === 'idle') ? 'invisible' : people.mood === 'dnd' ? 'dnd' : vc ? 'vc' : people.mood === 'away' ? 'idle' : people.mood || (people.music ? 'music' : ''); };
+const myAct = () => {
+  const mood = people.mood || (people.music ? 'music' : '');
+  if (mood === 'invisible' || mood === 'idle') return 'invisible';
+  if (mood) return mood === 'away' ? 'idle' : mood;
+  const custom = people.myStatus && !(people.statusUntil && Date.now() >= people.statusUntil);
+  let vc = false; try { vc = voice.active(); } catch {}
+  return vc && !custom ? 'vc' : '';
+};
 // The server keeps the current activity; picked = you chose it just now, which restarts its one-hour timer
 function shareActAll(picked = false) {
   if (vault && device?.ws?.readyState === 1) device.emit({ t: 'act', v: myAct(), picked });
@@ -722,13 +729,6 @@ function drawListening() {
   $('status').classList.toggle('away', people.mood === 'away');
   $('status').setAttribute('aria-pressed', !!people.music);
 }
-$('status').setAttribute('role', 'button');
-$('status').tabIndex = 0;
-$('status').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('status').click(); } };
-$('status').onclick = async () => {
-  if (!vault) return;
-  await setMood(people.music ? '' : 'music');
-};
 async function setMood(mood) { // '' online, 'idle', 'music' listening, 'think'
   people.mood = mood; people.music = mood === 'music';
   drawListening(); drawStatus(); shareActAll(true); device.online.forEach(shareStatus); // Invisible clears your custom status for friends
@@ -881,6 +881,7 @@ $('stSave').onclick = async () => {
   else if (stPick !== null) people.statusUntil = stPick ? Date.now() + stPick * 60000 : 0;
   $('st').close(); drawStatus(); await save();
   device.online.forEach(shareStatus);
+  shareActAll();
 };
 function expireStatus() {
   if (!vault || !people.statusUntil || Date.now() < people.statusUntil) return;
