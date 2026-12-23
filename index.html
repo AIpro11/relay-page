@@ -516,7 +516,6 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 <label class="card who"><i class="av" id="myAv"></i><span><input id="name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="your device name"><small>Account</small></span></label>
 <div class="lbl">Appearance</div>
 <button id="profBtn" type="button">My profile</button>
-<label class="filebtn"><span>Upload background</span><input id="wallFile" type="file" accept="image/*" hidden></label>
 <button id="wallClear" type="button" hidden>Remove background</button>
 <div class="lbl">Connection</div>
 <button id="join">Join / Connect</button>
@@ -570,7 +569,7 @@ import { createVoice } from './voice.js?v=11';
 import { createMascot, stateFor } from './mascot.js?v=12';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createProfile } from './profile.js?v=15';
+import { createProfile } from './profile.js?v=16';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 import { createLinkPreview } from './link-preview.js?v=1';
 const linkPreview = createLinkPreview({ endpoint: '' }); // set endpoint to your /preview Worker route for website titles and images (see link-preview.js)
@@ -1890,21 +1889,6 @@ async function wallColors(data) { // data = image URL or data URL
   } catch {} // the purple and blue fallbacks in the CSS stay
 }
 try { drawWall(localStorage.getItem('wallpaper')); } catch {}
-$('wallFile').onchange = async () => {
-  try {
-    const file = $('wallFile').files[0];
-    if (!file) return;
-    const img = await createImageBitmap(file);
-    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
-    const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const data = c.toDataURL('image/jpeg', 0.8);
-    drawWall(data);
-    try { localStorage.setItem('wallpaper', data); log('Background updated'); }
-    catch { log('Background set for now, but there is no room to save it'); }
-  } catch { log('Error: could not read that image'); }
-  finally { $('wallFile').value = ''; }
-};
 $('wallClear').onclick = () => {
   try { localStorage.removeItem('wallpaper'); } catch {}
   drawWall(null);

@@ -253,7 +253,6 @@ export function createProfile(d) {
     const status = own ? p.myStatus : p.status?.[id];
     $('pfBw').hidden = $('pfBub').hidden = !status && !own;
     fill($('pfBub'), status || 'Set a status', false);
-    $('pfBub').style.opacity = status ? 1 : 0.6;
     $('pfBub').onclick = own ? () => d.setStatus() : null;
     $('pfBub').style.pointerEvents = own ? 'auto' : 'none';
     emojiText($('pfName'), own ? (p.mine || id) : d.nick(id));
