@@ -10,7 +10,7 @@ export const STATES = {
   thinking:  { n: 'Thinking',         s: 'Waiting on a reply' },
   error:     { n: 'Error',            s: 'Upload failed' },
   dnd:       { n: 'Do not disturb',   s: 'Focusing right now',   r: ['#a63cff', '#ff25d0'], d: ['#ffd9f2', '#ff66c8', '#ff8c66'] },
-  away:      { n: 'Idle',             s: 'Away for a bit', r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
+  away:      { n: 'Idle',             s: 'Away for a bit', r: ['#facc15', '#ffa03a'], d: ['#fff', '#ffd84d', '#ffa03a'] },
   offline:   { n: 'Offline',            s: 'Disconnected',           r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
   sleep:     { n: 'Sleeping',           s: 'Resting / Dozing',   r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
 };
@@ -61,8 +61,7 @@ const CSS = `
 @keyframes mcFloat{50%{transform:translateY(-4px);opacity:.6}}
 @keyframes mcJelly{0%,100%{transform:scale(1,1)}25%{transform:scale(1.04,.96)}50%{transform:scale(.98,1.03)}75%{transform:scale(1.02,.98)}}
 @keyframes mcSquish{0%{transform:scale(1,1)}20%{transform:scale(1.18,.8)}45%{transform:scale(.9,1.13)}65%{transform:scale(1.06,.95)}85%{transform:scale(.98,1.02)}100%{transform:scale(1,1)}}
-.mc-ring{display:none;filter:drop-shadow(0 0 6px #c43cff)}
-.mc-dnd~.mc-ring{display:inline}
+.mc-ring{transition:stroke .8s}
 .mc-dnd .mc-sq:not(.go){animation:none}
 .mc-dnd .mc-face{animation:mcNod 2.6s ease-in-out infinite}
 .mc-dnd .mc-band{animation:mcBob 2.6s ease-in-out .06s infinite}
@@ -148,6 +147,9 @@ function draw(host) {
       face.innerHTML = FACE[k]();
       face.classList.remove('awake', 'settled');
       q('.mc-gear').innerHTML = k === 'dnd' ? DND_GEAR : '';
+      const ring = q('.mc-ring'), tone = STATES[k].r[0]; // ring takes the state's colour
+      ring.setAttribute('stroke', tone);
+      ring.style.filter = `drop-shadow(0 0 6px ${tone})`;
       clearTimeout(timer);
       if (k === 'offline') timer = setTimeout(() => face.classList.add('settled'), 560);
       if (k === 'sleep') timer = setTimeout(doze, 450, 0);
