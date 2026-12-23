@@ -7,10 +7,10 @@ export const STATES = {
   idle:      { n: 'Online',             s: 'Chilling, free to chat', r: ['#b45cff', '#ff4fa8'] },
   listening: { n: 'Listening',          s: 'Vibing to music',        r: ['#a65cff', '#ff4fd8'] },
   speaking:  { n: 'In voice channel',   s: 'Talking in VC',          r: ['#b45cff', '#ff4fd0'] },
-  thinking:  { n: 'Thinking',         s: 'Waiting on a reply' },
-  error:     { n: 'Error',            s: 'Upload failed' },
+  thinking:  { n: 'Thinking',         s: 'Waiting on a reply', r: ['#8f5cff', '#ff35c8'] },
+  error:     { n: 'Error',            s: 'Upload failed',      r: ['#ff3b6b', '#ff7a3b'] },
   dnd:       { n: 'Do not disturb',   s: 'Focusing right now',   r: ['#a63cff', '#ff25d0'], d: ['#ffd9f2', '#ff66c8', '#ff8c66'] },
-  away:      { n: 'Idle',             s: 'Away for a bit', r: ['#facc15', '#ffa03a'], d: ['#fff', '#ffd84d', '#ffa03a'] },
+  away:      { n: 'Idle',             s: 'Away for a bit', r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
   offline:   { n: 'Offline',            s: 'Disconnected',           r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
   sleep:     { n: 'Sleeping',           s: 'Resting / Dozing',   r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
 };
