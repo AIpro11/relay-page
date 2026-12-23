@@ -396,9 +396,6 @@ body.wall #msgs .rx.mine{
   border-color:color-mix(in srgb,var(--wa,#8b5cf6) 70%,transparent);
 }
 #status{cursor:pointer;padding:6px 2px}
-#status.music::after{content:' 🎧 Listening'}
-#status.dnd::after{content:' ⛔ Do Not Disturb'}
-#status.away::after{content:' 🌙 Idle'}
 #presence{position:fixed;inset:0;z-index:18;background:#0008;display:flex;align-items:flex-end;justify-content:center}
 .ps-card{width:100%;max-width:560px;max-height:92dvh;overflow:auto;box-sizing:border-box;padding:8px 14px calc(22px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;color:#fff;background:linear-gradient(160deg,#2c1260,#170b33 45%,#120a28);border:1px solid #8b5cf666;border-bottom:0;font:17px system-ui,sans-serif}
 .ps-grip{display:block;width:40px;height:5px;border-radius:9px;background:#c4a6ff;margin:0 auto 6px}
@@ -491,6 +488,9 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 #st :not(#stText),#dur *,#emoHost *:not(input){-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
 #st :not(#stText)::selection,#emoHost *::selection{background:transparent}
 .av.on.off::after,#stAv.off::after{background:#8a8799!important}
+.av.on.st-away::after,#stAv.st-away::after{background:#facc15;-webkit-mask:radial-gradient(circle at 25% 25%,#0000 40%,#000 43%);mask:radial-gradient(circle at 25% 25%,#0000 40%,#000 43%)}
+.av.on.st-dnd::after,#stAv.st-dnd::after{background:linear-gradient(#fff,#fff) center/60% 18% no-repeat,#e5354b}
+.av.on.st-invisible::after,#stAv.st-invisible::after{background:radial-gradient(circle,#120a30 30%,#8a8799 36%)}
 </style>
 
 <section id="home">
@@ -767,9 +767,15 @@ function openPresence() {
   box.onclick = (e) => { if (e.target === box) box.remove(); };
   document.body.append(box);
 }
+const dotOf = (id) => {
+  if (id !== device?.id) return 'st-' + (people.act?.[id] || 'online');
+  let vc = false; try { vc = voice.active(); } catch {}
+  const mood = people.mood || (people.music ? 'music' : '');
+  return 'st-' + (mood === 'invisible' || mood === 'dnd' ? mood : vc ? 'vc' : mood || 'online');
+};
 function card(id, title, text, onclick) {
   const b = el('button', '');
-  const av = el('div', 'av' + (device?.online.has(id) ? ' on' : '') + (id === device?.id && people.mood === 'invisible' ? ' off' : ''), initial(title));
+  const av = el('div', 'av' + (device?.online.has(id) ? ' on ' + dotOf(id) : ''), initial(title));
   av.style.background = urls[id] ? `center/cover url("${urls[id]}")` : `hsl(${hue(id)} 65% 50%)`;
   if (urls[id]) av.textContent = '';
   const mid = el('div', 'mid');
@@ -814,7 +820,7 @@ function setStatus() {
   const id = device.id, name = people.mine || id, pron = profile.pron(id);
   $('stAv').style.background = urls[id] ? `center/cover url("${urls[id]}")` : `hsl(${hue(id)} 65% 50%)`;
   $('stAv').textContent = urls[id] ? '' : initial(name);
-  $('stAv').classList.toggle('off', people.mood === 'invisible');
+  $('stAv').className = dotOf(id);
   $('stName').textContent = name;
   $('stSub').textContent = id + (pron ? ' • ' + pron : '');
   const saved = people.myStatus || '';
@@ -1043,7 +1049,7 @@ function drawList() {
   $('chats').replaceChildren(...[...ids].sort((a, b) => (last(b)?.t || 0) - (last(a)?.t || 0)).map((id) => {
     const mode = chats[id]?.mode;
     const row = el('button', 'row' + (chats[id]?.unread ? ' unread' : '') + (mode ? ' muted' : ''));
-    const av = el('div', 'av' + (device?.online.has(id) ? ' on' : ''), initial(nick(id)));
+    const av = el('div', 'av' + (device?.online.has(id) ? ' on ' + dotOf(id) : ''), initial(nick(id)));
     av.style.background = `hsl(${hue(id)} 65% 50%)`;
     if (urls[id]) { av.textContent = ''; av.style.background = `center/cover url("${urls[id]}")`; }
     const m = last(id), hit = matchingMessage(id), identityMatch = !find || `${nick(id)} ${id}`.toLocaleLowerCase().includes(find), shown = find && hit && !identityMatch ? hit : m, mid = el('div', 'mid');
@@ -1547,7 +1553,7 @@ async function join() {
       d.ws.addEventListener('message', (e) => {
         if (e.data === 'pong') return;
         const m = JSON.parse(e.data);
-        if (m.t === 'act') { (people.act ??= {})[m.id] = m.v; return drawMascot(); }
+        if (m.t === 'act') { (people.act ??= {})[m.id] = m.v; drawList(); drawStatus(); return drawMascot(); }
         if (m.t !== 'welcome') return;
         people.act = m.acts || {};
         waiting.remove();
