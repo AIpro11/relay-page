@@ -9,12 +9,13 @@ export const STATES = {
   speaking:  { n: 'In voice channel',   s: 'Talking in VC',          r: ['#b45cff', '#ff4fd0'] },
   thinking:  { n: 'Thinking',         s: 'Waiting on a reply' },
   error:     { n: 'Error',            s: 'Upload failed' },
+  dnd:       { n: 'Do not disturb',   s: 'Focusing right now',   r: ['#a63cff', '#ff25d0'], d: ['#ffd9f2', '#ff66c8', '#ff8c66'] },
   away:      { n: 'Idle',             s: 'Away for a bit', r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
   offline:   { n: 'Offline',            s: 'Disconnected',           r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
   sleep:     { n: 'Sleeping',           s: 'Resting / Dozing',   r: ['#3b6bff', '#8a5cff'], d: ['#fff', '#b57cff', '#6a6bff'] },
 };
 const INK = '#12081c';
-const ICON = { idle: '🟢', listening: '🎧', speaking: '🔊', sleep: '🌙', offline: '📴', thinking: '🧠', error: '⚠️' };
+const ICON = { idle: '🟢', listening: '🎧', speaking: '🔊', sleep: '🌙', offline: '📴', thinking: '🧠', error: '⚠️', dnd: '🌙' };
 
 const CSS = `
 #mcFloat{position:fixed;z-index:14;left:50%;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;pointer-events:none;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -60,7 +61,15 @@ const CSS = `
 @keyframes mcFloat{50%{transform:translateY(-4px);opacity:.6}}
 @keyframes mcJelly{0%,100%{transform:scale(1,1)}25%{transform:scale(1.04,.96)}50%{transform:scale(.98,1.03)}75%{transform:scale(1.02,.98)}}
 @keyframes mcSquish{0%{transform:scale(1,1)}20%{transform:scale(1.18,.8)}45%{transform:scale(.9,1.13)}65%{transform:scale(1.06,.95)}85%{transform:scale(.98,1.02)}100%{transform:scale(1,1)}}
-@media (prefers-reduced-motion:reduce){.mc-m,.mc-look,.mc-sq,.mc-blink,.mc-bar,.mc-wv,.mc-fl{animation:none!important}}
+.mc-ring{display:none;filter:drop-shadow(0 0 6px #c43cff)}
+.mc-dnd~.mc-ring{display:inline}
+.mc-dnd .mc-sq:not(.go){animation:none}
+.mc-dnd .mc-face{animation:mcNod 2.6s ease-in-out infinite}
+.mc-dnd .mc-band{animation:mcBob 2.6s ease-in-out .06s infinite}
+.mc-dnd .mc-scarf{animation:mcBob 2.6s ease-in-out .12s infinite}
+@keyframes mcNod{0%,100%{transform:translateY(-6px)}50%{transform:translateY(4px)}}
+@keyframes mcBob{0%,100%{transform:translateY(-3px)}50%{transform:translateY(3px)}}
+@media (prefers-reduced-motion:reduce){.mc-face,.mc-band,.mc-scarf,.mc-m,.mc-look,.mc-sq,.mc-blink,.mc-bar,.mc-wv,.mc-fl{animation:none!important}}
 `;
 
 const eye = (x) => `<g class="mc-blink"><ellipse cx="${x}" cy="90" rx="5.5" ry="9" fill="${INK}"/><circle cx="${x + 1.5}" cy="85.5" r="2.2" fill="#fff"/></g>`;
@@ -81,7 +90,15 @@ const thinkEye = (x, a, b, y1, y2, y) => `<path class="mc-to" d="M${x - 5.8} ${y
   + `<path class="mc-to" d="M${a} ${y1}L${b} ${y2}" stroke="${INK}" stroke-width="5.5" stroke-linecap="round"/>`
   + `<path class="mc-tc" d="M${x - 5.8} ${y + 1}Q${x} ${y + 4} ${x + 5.8} ${y + 1}" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
 
+// Do not disturb: headphones, muted bell and a scarf with a moon
+const DND_GEAR = `<g class="mc-band"><path d="M46 86C50 52 74 39 100 39S148 52 154 80" fill="none" stroke="#7b3aa8" stroke-width="7" stroke-linecap="round"/><path d="M46 85C50 51 74 37.5 100 37.5S148 51 154 79" fill="none" stroke="#d58cf0" stroke-width="1.6" stroke-linecap="round"/>
+<rect x="33" y="85" width="13" height="32" rx="6.5" fill="#ff3fb0"/><rect x="39" y="82" width="15" height="38" rx="7.5" fill="#4a1b70" stroke="#9b4fd0" stroke-width="2"/>
+<path d="M141 80Q144 73 155 76Q171 80 171 96Q171 114 150 117Q139 118 139 105Z" fill="#3b145c" stroke="#9b4fd0" stroke-width="2.5"/><path d="M146 102Q150 98 150 92Q150 85 156 85Q162 85 162 92Q162 98 166 102Z" fill="#d7a6ee"/><circle cx="156" cy="104.5" r="2.5" fill="#d7a6ee"/><path d="M147 106L165 87" stroke="#ff1f75" stroke-width="3" stroke-linecap="round"/></g>
+<g class="mc-scarf"><path d="M51 121Q53 117 60 120L103 134Q128 122 144 120Q153 119 150 130L148 143Q146 149 135 153L98 167Q90 170 81 163L55 140Q48 134 51 121Z" fill="#2c0f49" stroke="#8b35b8" stroke-width="2.5" stroke-linejoin="round"/><path d="M57 138Q76 148 92 147Q121 135 149 124" fill="none" stroke="#a945cf" stroke-width="3" stroke-linecap="round"/><path d="M92 168L140 151Q148 147 149 139" fill="none" stroke="#ff3fc0" stroke-width="2" stroke-linecap="round"/><path d="M126 131A8 8 0 1 0 133 144A7 7 0 0 1 126 131Z" fill="#ff9a5a"/></g>`;
+const dndEye = (x) => `<path d="M${x - 13} 99Q${x} 106 ${x + 13} 99Q${x + 8} 111 ${x} 111Q${x - 8} 111 ${x - 13} 99Z" fill="${INK}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`;
+
 const FACE = {
+  dnd: () => dndEye(77) + dndEye(121) + `<path d="M95.5 111L102.5 118M102.5 111L95.5 118" stroke="${INK}" stroke-width="3.6" stroke-linecap="round"/>`,
   away: () => FACE.sleep(),
   thinking: () => thinkEye(85, 74, 96, 82.5, 81, 91) + thinkEye(126, 118, 134, 80.5, 79, 90)
     + '<text class="mc-fl" x="158" y="52" font-size="32" font-weight="800" fill="#fff" text-anchor="middle">?</text>'
@@ -109,7 +126,7 @@ function draw(host) {
     <linearGradient id="${u}d" x1="0" y1="0" x2="1" y2="1"><stop class="d1" offset="0" stop-color="#fff"/><stop class="d2" offset=".5" stop-color="#ff7ac8"/><stop class="d3" offset="1" stop-color="#ffa03a"/></linearGradient>
     </defs><circle cx="100" cy="100" r="95" fill="#000"/>
     <g class="mc-m"><g class="mc-sq"><rect x="55" y="55" width="90" height="90" rx="24" fill="url(#${u}d)" transform="rotate(45 100 100)"/>
-    <g class="mc-look"><g class="mc-face"></g></g></g></g><g class="mc-bars"></g></svg>`;
+    <g class="mc-look"><g class="mc-face"></g></g><g class="mc-gear"></g></g></g><circle class="mc-ring" cx="100" cy="100" r="95" fill="none" stroke="#c43cff" stroke-width="5"/><g class="mc-bars"></g></svg>`;
   const q = (s) => host.querySelector(s);
   const m = q('.mc-m'), face = q('.mc-face'), look = q('.mc-look'), sq = q('.mc-sq'), bars = q('.mc-bars');
   let cur = '';
@@ -130,6 +147,7 @@ function draw(host) {
       const d = STATES[k].d || ['#fff', '#ff7ac8', '#ffa03a'];
       face.innerHTML = FACE[k]();
       face.classList.remove('awake', 'settled');
+      q('.mc-gear').innerHTML = k === 'dnd' ? DND_GEAR : '';
       clearTimeout(timer);
       if (k === 'offline') timer = setTimeout(() => face.classList.add('settled'), 560);
       if (k === 'sleep') timer = setTimeout(doze, 450, 0);
@@ -140,7 +158,7 @@ function draw(host) {
       sq.classList.remove('go'); void sq.getBoundingClientRect(); sq.classList.add('go');
       sq.onanimationend = (e) => e.animationName === 'mcSquish' && sq.classList.remove('go');
     },
-    aim(x, y) { if (!['listening', 'sleep', 'offline'].includes(cur)) look.style.transform = `translate(${(x * 5).toFixed(1)}px,${(y * 4).toFixed(1)}px)`; },
+    aim(x, y) { if (!['listening', 'sleep', 'offline', 'dnd'].includes(cur)) look.style.transform = `translate(${(x * 5).toFixed(1)}px,${(y * 4).toFixed(1)}px)`; },
     squish() { sq.classList.remove('go'); void sq.getBoundingClientRect(); sq.classList.add('go'); },
   };
   host.onclick = null;
@@ -252,5 +270,5 @@ export function createMascot() {
 // Works out the mascot state from what we know about a friend
 export function stateFor(online, act) {
   if (!online) return 'offline';
-  return { vc: 'speaking', music: 'listening', think: 'thinking', idle: 'away', sleep: 'sleep' }[act] || 'idle';
+  return { vc: 'speaking', music: 'listening', think: 'thinking', idle: 'away', sleep: 'sleep', dnd: 'dnd' }[act] || 'idle';
 }

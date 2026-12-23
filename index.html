@@ -397,15 +397,31 @@ body.wall #msgs .rx.mine{
 }
 #status{cursor:pointer;padding:6px 2px}
 #status.music::after{content:' 🎧 Listening'}
+#status.dnd::after{content:' ⛔ Do Not Disturb'}
+#status.away::after{content:' 🌙 Idle'}
 #presence{position:fixed;inset:0;z-index:18;background:#0008;display:flex;align-items:flex-end;justify-content:center}
-.ps-card{width:100%;max-width:560px;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;color:#fff;background:linear-gradient(160deg,#2a1458,#120c2e 60%);border:1px solid #8b5cf666;text-align:center;font-size:20px}
-.ps-card .ps-row{display:flex;gap:16px;align-items:center;text-align:left;margin:8px 0 0;padding:15px 16px;background:#ffffff0d;border:1px solid #8b5cf655;border-radius:18px;font-size:17px;color:#fff}
+.ps-card{width:100%;max-width:560px;max-height:92dvh;overflow:auto;box-sizing:border-box;padding:8px 14px calc(22px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;color:#fff;background:linear-gradient(160deg,#2c1260,#170b33 45%,#120a28);border:1px solid #8b5cf666;border-bottom:0;font:17px system-ui,sans-serif}
+.ps-grip{display:block;width:40px;height:5px;border-radius:9px;background:#c4a6ff;margin:0 auto 6px}
+.ps-head{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;text-align:center;font-size:20px}
+.ps-head b{grid-column:2}
+#presence .ps-x{width:40px;height:40px;padding:0;border:0;border-radius:50%;background:#ffffff14;color:#fff;font-size:24px;line-height:1}
+.ps-label{margin:14px 6px 8px;color:#b57cff;font-size:15px;font-weight:600}
+.ps-group,#presence .ps-custom{border:1px solid #8b5cf655;border-radius:20px;background:#ffffff0a}
+.ps-group{padding:4px 10px}
+#presence .ps-row{display:flex;gap:18px;align-items:center;width:100%;margin:0;padding:14px 10px;box-sizing:border-box;text-align:left;font:inherit;color:#fff;background:none;border:1px solid transparent;border-radius:14px;box-shadow:none}
 .ps-row span:nth-child(2){flex:1}
 .ps-row i{width:20px;height:20px;border-radius:50%;border:2px solid #b9a5e8}
-.ps-row.on{background:#4c1d9599}
-.ps-row.on i{border:6px solid #7c3aed;background:#fff}
-.ps-row:last-child{margin-top:16px}
-.ps-row:last-child i{display:none}
+#presence .ps-row.on{background:linear-gradient(90deg,#2b1466,#3b1687 55%,#1f0f4d);border-color:#8b5cf666}
+.ps-row.on i{border:2px solid #fff;background:#fff;box-shadow:inset 0 0 0 4px #6d28ff}
+#presence .ps-custom{margin-top:16px;padding:15px 20px;background:#ffffff0a;border-color:#8b5cf688}
+.ps-custom em{font-style:normal;font-size:26px;line-height:1}
+.ps-dot{width:24px;height:24px;border-radius:50%;background:#10b765;position:relative;flex:none}
+.ps-dot.away{background:#facc15;-webkit-mask:radial-gradient(circle at 28% 28%,#0000 48%,#000 50%);mask:radial-gradient(circle at 28% 28%,#0000 48%,#000 50%)}
+.ps-dot.dnd{background:linear-gradient(#fff,#fff) center/14px 4px no-repeat,#e5354b}
+.ps-dot.music,.ps-dot.think{background:none;font-style:normal;font-size:21px;line-height:24px;text-align:center}
+.ps-dot.music::after{content:'🎧'}
+.ps-dot.think::after{content:'🧠'}
+.ps-dot.invisible{background:radial-gradient(circle,#0000 4px,#b4a9d1 5px)}
 /* Keep the header name clear of the docked mascot */
 body.mc-dock #peer{max-width:calc(50% - 100px);margin-right:auto;overflow:hidden;white-space:nowrap}
 body.mc-dock #peer .av{flex:none}
@@ -551,7 +567,7 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 <script type="module">
 import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=6';
 import { createVoice } from './voice.js?v=11';
-import { createMascot, stateFor } from './mascot.js?v=11';
+import { createMascot, stateFor } from './mascot.js?v=12';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
 import { createProfile } from './profile.js?v=14';
@@ -675,7 +691,7 @@ async function shareStatus(id) {
 }
 // ── Activity: what you are doing, sent end-to-end to friends. Drives the mascot ──
 const ACT = '\u0001act:';
-const myAct = () => { let vc = false; try { vc = voice.active(); } catch {} return (people.mood === 'invisible' || people.mood === 'idle') ? 'invisible' : vc ? 'vc' : people.mood || (people.music ? 'music' : ''); };
+const myAct = () => { let vc = false; try { vc = voice.active(); } catch {} return (people.mood === 'invisible' || people.mood === 'idle') ? 'invisible' : people.mood === 'dnd' ? 'dnd' : vc ? 'vc' : people.mood === 'away' ? 'idle' : people.mood || (people.music ? 'music' : ''); };
 // The server keeps the current activity; picked = you chose it just now, which restarts its one-hour timer
 function shareActAll(picked = false) {
   if (vault && device?.ws?.readyState === 1) device.emit({ t: 'act', v: myAct(), picked });
@@ -702,6 +718,8 @@ setInterval(drawMascot, 15000);
 // Tap your status to switch Listening on or off
 function drawListening() {
   $('status').classList.toggle('music', !!people.music);
+  $('status').classList.toggle('dnd', people.mood === 'dnd');
+  $('status').classList.toggle('away', people.mood === 'away');
   $('status').setAttribute('aria-pressed', !!people.music);
 }
 $('status').setAttribute('role', 'button');
@@ -716,26 +734,35 @@ async function setMood(mood) { // '' online, 'idle', 'music' listening, 'think'
   drawListening(); drawStatus(); shareActAll(true); device.online.forEach(shareStatus); // Invisible clears your custom status for friends
   await save();
 }
-const PRESENCE = [['', '🟢', 'Online', 'idle'], ['invisible', '⚫', 'Invisible', 'sleep'], ['music', '🎧', 'Listening', 'listening'], ['think', '🧠', 'Thinking', 'thinking']];
+const PRESENCE = [['', 'online', 'Online', 'idle'], ['away', 'away', 'Idle', 'away'], ['dnd', 'dnd', 'Do Not Disturb', 'dnd'], ['invisible', 'invisible', 'Invisible', 'sleep'], ['music', 'music', 'Listening', 'listening'], ['think', 'think', 'Thinking', 'thinking']];
 function openPresence() {
   if (!vault) return log('Error: join first in Settings');
   const box = el('div', ''), card = el('div', 'ps-card'), now = people.mood || (people.music ? 'music' : '');
   box.id = 'presence';
-  const row = (icon, label, on, tap) => {
-    const b = el('button', on ? 'ps-row on' : 'ps-row');
+  const row = (icon, label, cls, tap) => {
+    const b = el('button', cls);
     b.type = 'button';
-    b.append(el('span', '', icon), el('span', '', label), el('i', ''));
+    b.append(icon, el('span', '', label));
     b.onclick = () => { box.remove(); tap(); };
     return b;
   };
-  card.append(el('b', '', 'Change online status'),
-    ...PRESENCE.map(([mood, icon, label, anim]) => row(icon, label, mood === now, async () => {
+  const head = el('div', 'ps-head'), x = el('button', 'ps-x', '×'), group = el('div', 'ps-group');
+  x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.onclick = () => box.remove();
+  head.append(el('b', '', 'Change Online Status'), x);
+  group.append(...PRESENCE.map(([mood, dot, label, anim]) => {
+    const b = row(el('span', 'ps-dot ' + dot), label, mood === now ? 'ps-row on' : 'ps-row', async () => {
       await setMood(mood);
       profile.redraw();
       uploadError = { to: null, state: anim, until: Date.now() + 6000 }; // play the chosen animation
       drawMascot(); setTimeout(drawMascot, 6100);
-    })),
-    row('😊', 'Set a custom status', false, setStatus));
+    });
+    b.append(el('i', ''));
+    b.setAttribute('aria-pressed', mood === now);
+    return b;
+  }));
+  const custom = row(el('em', '', '☻'), 'Set a custom status', 'ps-row ps-custom', setStatus);
+  custom.append(el('em', '', '›'));
+  card.append(el('i', 'ps-grip'), head, el('div', 'ps-label', 'Online Status'), group, custom);
   box.append(card);
   box.onclick = (e) => { if (e.target === box) box.remove(); };
   document.body.append(box);
