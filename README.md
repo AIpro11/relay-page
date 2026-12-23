@@ -68,19 +68,37 @@ It uses a modular JavaScript frontend and a WebSocket relay running on Cloudflar
 - Microphone mute and audio controls.
 - Participant management.
 
+### Status
+
+Choose your status in the **Change Online Status** menu.
+
+| Status | Status dot | Notes |
+| --- | --- | --- |
+| Online | Green | Default |
+| Idle | Yellow moon | Stays until you change it |
+| Do Not Disturb | Red with a white bar | Stays until you change it. The mascot wears headphones and a scarf |
+| Invisible | Grey ring (on your device) | Friends see you as offline |
+| Listening | Green | Music mascot |
+| Thinking | Green | Thinking mascot |
+
+- You can also set a **custom status** message.
+- The dot updates on profile pictures, status cards, the chat list and the profile page.
+- The voice call (speaking) activity is shared only when your status is Online and you have no custom status.
+- Listening and Thinking show as sleeping after 1 hour unchanged.
+- Do Not Disturb changes what others see. It does not mute calls or notifications.
+
 ### Profiles
 
 - Custom profile pictures, changed from **Edit Profile**.
 - Display names.
 - Status messages.
 - Encrypted profile information and synchronization.
-- Online status from the green dot: Online, Invisible, Listening, Thinking, or a custom status. Activity shows as sleeping after 1 hour unchanged, except during voice calls.
-- Invisible shows you as offline to friends and hides your custom status. Messages they send wait until you switch back.
+- Invisible also hides your custom status. Messages friends send wait until you switch back.
 
 ### Additional features
 
 - GIF search through the Worker, so the GIF provider never sees a device's IP address or the API key.
-- Custom chat backgrounds.
+- Default chat background loaded from `background.png`, stored next to `index.html`.
 - Message interaction menus.
 - Animated mascot in each chat that reflects your friend's activity, can be dragged anywhere, and reacts to failed uploads.
 - Progressive Web App support.
@@ -97,7 +115,7 @@ It does see:
 - which device sent something to which device, and when;
 - random message ids, kept for 6 hours so unsend works;
 - each device's current signed public prekey (public keys only);
-- each device's current activity (online, invisible, listening, thinking or in a voice call) and when it last changed. This is **not** encrypted, and other signed-in devices receive it;
+- each device's current activity (online, idle, do not disturb, invisible, listening, thinking or in a voice call) and when it last changed. This is **not** encrypted, and other signed-in devices receive it (Invisible reaches them as sleeping and offline);
 - for stored files: a coarse kind (image, audio or document), the encrypted size and the chunk count;
 - for live transfers: the size and chunk count while the transfer is running.
 
@@ -110,6 +128,7 @@ Spaghetti Chat
 │
 ├── Frontend (public)
 │   ├── index.html
+│   ├── background.png       default chat background
 │   ├── relay-client.js      encryption, outbox, file transfer, certificates
 │   ├── mascot.js            animated activity mascot
 │   ├── voice.js
@@ -172,9 +191,9 @@ The server handles connections, authentication, routing and activity status. Enc
 
 ## Updating the client
 
-Browsers and GitHub Pages cache scripts. After changing `relay-client.js`, `mascot.js` or `profile.js`, bump the version in the import in `index.html` (for example `./mascot.js?v=10`), and make sure every copy of the page serves the same files. A device running an old client can send messages but fail to receive them.
+Browsers and GitHub Pages cache scripts. After changing `relay-client.js`, `mascot.js` or `profile.js`, bump the version in the import in `index.html` (for example `./mascot.js?v=12`), and make sure every copy of the page serves the same files. A device running an old client can send messages but fail to receive them.
 
-Activity status and forward secrecy need the matching `relay-worker.js`, so deploy the Worker before updating the page. Forward secrecy is off for a friend who has not updated yet. Once everyone has, pass `requireFS: true` when creating the `RelayClient` so a missing prekey can never downgrade a chat.
+Activity status and forward secrecy need the matching `relay-worker.js`, so deploy the Worker before updating the page. Idle and Do Not Disturb reach friends only with a Worker that accepts them. Forward secrecy is off for a friend who has not updated yet. Once everyone has, pass `requireFS: true` when creating the `RelayClient` so a missing prekey can never downgrade a chat.
 
 ---
 
@@ -187,6 +206,7 @@ Spaghetti Chat is actively evolving. Some areas still need work:
 - Files received before they were stored in the browser cannot be recovered after a reload.
 - Only text messages can be edited. A friend on an older version of the page sees an edit, a reaction or a pin as a raw message.
 - The Thinking mascot also appears when a chat ends with your message and needs no reply.
+- Do Not Disturb does not silence calls or notifications yet.
 - Fully automatic upload resumption and durable transfer recovery across application restarts.
 - Per-message ratcheting (Double Ratchet) and post-compromise recovery. Locally stored history is not covered by the prekey scheme.
 - Further security auditing.
