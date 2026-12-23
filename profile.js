@@ -45,9 +45,9 @@ const CSS = `
 .pf-av.own{cursor:pointer}
 .pf-av.own #pfDot{cursor:pointer}
 .pf-av.own #pfDot::before{content:'';position:absolute;inset:-12px;border-radius:50%}
-#pfDot[data-mood=invisible]{background:#8a8799!important}
-#pfDot[data-mood=music]{background:#ff4fd8!important}
-#pfDot[data-mood=think]{background:#8f5cff!important}
+#pfDot[data-mood=invisible]{background:radial-gradient(circle,#0a0720 30%,#8a8799 36%)!important}
+#pfDot[data-mood=away]{background:#facc15!important;-webkit-mask:radial-gradient(circle at 25% 25%,#0000 40%,#000 43%);mask:radial-gradient(circle at 25% 25%,#0000 40%,#000 43%)}
+#pfDot[data-mood=dnd]{background:linear-gradient(#fff,#fff) center/60% 18% no-repeat,#e5354b!important}
 .pf-cam{position:absolute;right:-2px;bottom:-2px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#5b36c8;border:3px solid #0a0720}
 .pf-cam svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pf-bw{position:relative;margin-top:42px;flex:0 1 auto;max-width:100%;min-width:0;filter:drop-shadow(0 0 .5px #b194ff) drop-shadow(0 0 .5px #b194ff) drop-shadow(0 5px 9px #0008)}
@@ -247,7 +247,8 @@ export function createProfile(d) {
     banner($('pfBan'), id);
     $('pfAv').classList.toggle('own', own);
     $('pfAv').onclick = own ? (e) => { if (e.target.id === 'pfDot') d.openPresence(); } : null; // pictures change only in Edit profile
-    $('pfDot').dataset.mood = own ? d.people().mood || '' : '';
+    const mood = own ? d.people().mood : d.people().act?.[id];
+    $('pfDot').dataset.mood = mood === 'idle' ? (own ? 'invisible' : 'away') : mood || '';
     $('pfDot').hidden = !(own || dev.online.has(id));
     const status = own ? p.myStatus : p.status?.[id];
     $('pfBw').hidden = $('pfBub').hidden = !status && !own;
