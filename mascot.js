@@ -61,7 +61,7 @@ const CSS = `
 @keyframes mcFloat{50%{transform:translateY(-4px);opacity:.6}}
 @keyframes mcJelly{0%,100%{transform:scale(1,1)}25%{transform:scale(1.04,.96)}50%{transform:scale(.98,1.03)}75%{transform:scale(1.02,.98)}}
 @keyframes mcSquish{0%{transform:scale(1,1)}20%{transform:scale(1.18,.8)}45%{transform:scale(.9,1.13)}65%{transform:scale(1.06,.95)}85%{transform:scale(.98,1.02)}100%{transform:scale(1,1)}}
-.mc-ring{transition:stroke .8s}
+.mc-ring{display:none}
 .mc-dnd .mc-sq:not(.go){animation:none}
 .mc-dnd .mc-face{animation:mcNod 2.6s ease-in-out infinite}
 .mc-dnd .mc-band{animation:mcBob 2.6s ease-in-out .06s infinite}
