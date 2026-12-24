@@ -4,10 +4,10 @@ const FONT = { classic: ['Classic', 'system-ui,sans-serif'], serif: ['Serif', 'G
 const INK = ['', '#ffd84d', '#7ee7ff', '#ff9ad5'];
 const WATERMARK = 'Minecraft Community wishes you a Merry Christmas';
 const CSS = `.dv{position:fixed;inset:0;z-index:60;background:radial-gradient(circle at 30% 20%,#1a1030,#05030c);color:#fff;display:flex;flex-direction:column;font:16px system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-.dv button,.dv select{font:inherit;color:#fff;background:#ffffff1a;border:1px solid #ffffff47;border-radius:30px;padding:10px 16px;margin:0;width:auto;box-shadow:none;backdrop-filter:blur(20px)}
+.dv button,.dv select{font:inherit;color:#fff;background:#ffffff1a;border:1px solid #ffffff47;border-radius:30px;padding:10px 16px;margin:0;width:auto;box-shadow:none}
 .dv select{background:#2b1a5e}.dv button.on{background:#5865f2}
-.dv-nav{flex:none;overflow:hidden;max-height:240px;transition:max-height .3s,opacity .3s}.dv-nav.away{max-height:0;opacity:0;pointer-events:none}
-.dv-page{touch-action:manipulation}.dv-heart{position:absolute;z-index:5;pointer-events:none;font-size:80px;margin:-50px 0 0 -40px;animation:dvh .9s ease-out forwards}@keyframes dvh{20%{transform:scale(1.3)}100%{transform:translateY(-150px);opacity:0}}
+.dv-nav{flex:none;overflow:hidden;max-height:240px;transition:max-height .22s ease-out,opacity .18s}.dv-nav.away{max-height:0;opacity:0;pointer-events:none}
+.dv-page{touch-action:manipulation;contain:layout paint}.dv-heart{position:absolute;z-index:5;pointer-events:none;font-size:80px;margin:-50px 0 0 -40px;animation:dvh .9s ease-out forwards}@keyframes dvh{20%{transform:scale(1.3)}100%{transform:translateY(-150px);opacity:0}}
 .dv-head{display:flex;justify-content:space-between;align-items:center;margin:10px 12px 0;padding:10px 18px;border-radius:26px;background:#ffffff14;border:1px solid #ffffff40;font-size:24px;font-weight:700}
 .dv-head small{display:block;font-size:12px;font-weight:400;opacity:.75}
 .dv-top{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px 8px;flex:none}.dv-top button{display:flex;align-items:center;gap:6px;padding:8px 13px;font-size:14px;font-weight:600}
@@ -15,7 +15,7 @@ const CSS = `.dv{position:fixed;inset:0;z-index:60;background:radial-gradient(ci
 .dv button.on,.dv button.dv-curse{background:linear-gradient(#2f8bff,#0a55d6);border-color:#69a8ff}
 .dv-feed{flex:1;min-height:0;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
 .dv-page{height:100%;box-sizing:border-box;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;gap:10px;padding:4px 12px 10px}
-.dv-card{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;border-radius:26px;overflow:hidden;border:1px solid #ffffff4d;box-shadow:0 15px 35px #0008}
+.dv-card{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;border-radius:26px;overflow:hidden;border:1px solid #ffffff4d}
 .dv-main{flex:1;min-height:0;display:flex;flex-direction:column}.flip .dv-main{flex-direction:column-reverse}
 .dv-art{height:52%;flex:none;margin:12px 12px 0;border-radius:18px;display:grid;place-items:center;font-size:96px;font-weight:700;background:#0004 center/cover}
 .dv-body{position:relative;flex:1;min-height:0;display:flex}
@@ -49,7 +49,7 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
     const need = [...new Set(ids)].filter((id) => id && !(id in pics)).slice(0, 40);
     for (let i = 0; i < need.length; i += 4) {
       const batch = need.slice(i, i + 4), got = await call('discPfpGet', { ids: batch }).catch(() => null);
-      if (got) for (const id of batch) pics[id] = got[id] || '';
+      if (got) for (const id of batch) pics[id] = got[id] ? URL.createObjectURL(await (await fetch(got[id])).blob()) : ''; // short links are much cheaper to redraw than long data: text
     }
   }
   // Publishes only this device's own picture
@@ -60,7 +60,7 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
       img = await new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result.replace(/^data:[^;]*;/, 'data:image/webp;')); f.onerror = rej; f.readAsDataURL(blob); });
     }
     await call('discPfpPut', { img });
-    pics[me()] = img;
+    delete pics[me()];
   }
 
   // The server only holds small pictures; this phone enlarges them in two steps (256, then 512 and sharpened)
@@ -85,7 +85,8 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(from, 0, 0, n, n);
         if (n === 512) sharpen(ctx, n);
-        ready.set(url, c.toDataURL('image/webp', 0.92));
+        const blob = await new Promise((r) => c.toBlob(r, 'image/webp', 0.9));
+        ready.set(url, URL.createObjectURL(blob));
         for (const e of document.querySelectorAll('.dv-art')) if (e.dataset.small === url) e.style.backgroundImage = `url("${ready.get(url)}")`;
         from = c;
         await new Promise((r) => setTimeout(r, 30)); // let the screen draw between steps
@@ -183,7 +184,10 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
 
   async function feed(sort = 'suggested') {
     const v = screen(), box = el('div', 'dv-feed');
-    const watch = new IntersectionObserver((seen) => seen.forEach((e) => e.isIntersecting && prepare(e.target)), { root: box, threshold: 0.6 });
+    const watch = new IntersectionObserver((seen) => seen.forEach((e) => {
+      clearTimeout(e.target.wait); // only once the swipe has settled
+      if (e.isIntersecting) e.target.wait = setTimeout(() => prepare(e.target), 350);
+    }), { root: box, threshold: 0.6 });
     header(v, sort);
     v.append(box);
     let next = 0, busy = false, states = {};
