@@ -9,7 +9,7 @@ const CSS = `.dv{position:fixed;inset:0;z-index:60;background:radial-gradient(ci
 .dv-nav{flex:none}
 .dv-nav.float{position:absolute;left:0;right:0;top:env(safe-area-inset-top);z-index:6;padding-top:1px;background:#140e2859;border-bottom:1px solid #ffffff26;border-radius:0 0 28px 28px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:transform .22s ease-out,visibility .22s}
 .dv-nav.away{transform:translateY(calc(-100% - env(safe-area-inset-top)));visibility:hidden}
-.dv-page.dv-note{padding-top:180px}
+.dv-feed .dv-page:first-child{padding-top:calc(var(--nav,190px) + 8px)}
 .dv-page{touch-action:manipulation;contain:layout paint}.dv-heart{position:absolute;z-index:5;pointer-events:none;font-size:80px;margin:-50px 0 0 -40px;animation:dvh .9s ease-out forwards}@keyframes dvh{20%{transform:scale(1.3)}100%{transform:translateY(-150px);opacity:0}}
 .dv-head{display:flex;justify-content:space-between;align-items:center;margin:10px 12px 0;padding:10px 18px;border-radius:26px;background:#ffffff14;border:1px solid #ffffff40;font-size:24px;font-weight:700}
 .dv-head small{display:block;font-size:12px;font-weight:400;opacity:.75}
@@ -193,6 +193,7 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
     }), { root: box, threshold: 0.6 });
     header(v, sort);
     v.append(box);
+    v.style.setProperty('--nav', v.querySelector('.dv-nav').offsetHeight + 'px'); // first page starts below the floating header
     let next = 0, busy = false, states = {};
     const friends = await call('discFriends').catch(() => null);
     for (const k of ['friends', 'sent', 'received']) for (const id of friends?.[k] || []) states[id] = k;
