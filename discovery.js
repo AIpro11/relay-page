@@ -6,22 +6,29 @@ const WATERMARK = 'Minecraft Community wishes you a Merry Christmas';
 const CSS = `.dv{position:fixed;inset:0;z-index:60;background:radial-gradient(circle at 30% 20%,#1a1030,#05030c);color:#fff;display:flex;flex-direction:column;font:16px system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .dv button,.dv select{font:inherit;color:#fff;background:#ffffff1a;border:1px solid #ffffff47;border-radius:30px;padding:10px 16px;margin:0;width:auto;box-shadow:none;backdrop-filter:blur(20px)}
 .dv select{background:#2b1a5e}.dv button.on{background:#5865f2}
-.dv-head{display:flex;justify-content:space-between;align-items:center;margin:10px 14px 0;padding:10px 16px;border-radius:24px;background:linear-gradient(135deg,#ffffff2e,#ffffff0a);border:1px solid #ffffff40;font-size:20px;font-weight:700}
-.dv-top{display:flex;gap:10px;overflow-x:auto;padding:10px 14px;flex:none;scrollbar-width:none}.dv-top button{flex:none;font-weight:600}
-.dv-feed{flex:1;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
-.dv-page{height:100%;box-sizing:border-box;position:relative;overflow:hidden;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;gap:12px;padding:12px}
-.dv-card{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;border-radius:24px;overflow:hidden;box-shadow:0 15px 35px #0008}
-.dv-card.flip{flex-direction:column-reverse}
-.dv-art{height:55%;flex:none;display:grid;place-items:center;font-size:110px;font-weight:700;background:#0004 center/cover;-webkit-mask-image:linear-gradient(to bottom,#000 70%,transparent);mask-image:linear-gradient(to bottom,#000 70%,transparent)}
-.flip .dv-art{-webkit-mask-image:linear-gradient(to top,#000 70%,transparent);mask-image:linear-gradient(to top,#000 70%,transparent)}
-.dv-q{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;padding:10px 58px 28px;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;font-style:italic;font-size:clamp(22px,7vw,34px);line-height:1.35}.dv-q.long{font-size:18px}
-.dv-edit{overflow-y:auto}.dv-edit .dv-card{flex:none;height:56vh}
-.dv-q small{display:block;margin-top:12px;font-size:14px}.dv-q small+small{margin:2px 0 0;font-size:11px;opacity:.6}
-.dv-mark{position:absolute;right:12px;bottom:8px;font-size:9px;font-style:italic;opacity:.65}
-.dv-actions{position:absolute;right:14px;bottom:80px;text-shadow:0 1px 6px #000;display:flex;flex-direction:column;gap:10px;align-items:center}
-.dv-actions button{border:0;background:none;backdrop-filter:none;padding:0;font-size:28px;line-height:1.1;min-width:56px}.dv-actions small{display:block;font-size:12px}
-.dv-by{display:flex;flex:none;align-items:center;gap:10px;font-weight:700}
-.dv-pfp{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#00ff88,#00bfff) center/cover;color:#0a0a0f}
+.dv-head{display:flex;justify-content:space-between;align-items:center;margin:10px 12px 0;padding:10px 18px;border-radius:26px;background:#ffffff14;border:1px solid #ffffff40;font-size:24px;font-weight:700}
+.dv-head small{display:block;font-size:12px;font-weight:400;opacity:.75}
+.dv-top{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px 8px;flex:none}.dv-top button{display:flex;align-items:center;gap:6px;padding:8px 13px;font-size:14px;font-weight:600}
+.dv svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dv button.on,.dv button.dv-curse{background:linear-gradient(#2f8bff,#0a55d6);border-color:#69a8ff}
+.dv-feed{flex:1;min-height:0;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
+.dv-page{height:100%;box-sizing:border-box;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;gap:10px;padding:4px 12px 10px}
+.dv-card{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;border-radius:26px;overflow:hidden;border:1px solid #ffffff4d;box-shadow:0 15px 35px #0008}
+.dv-main{flex:1;min-height:0;display:flex;flex-direction:column}.flip .dv-main{flex-direction:column-reverse}
+.dv-art{height:52%;flex:none;margin:12px 12px 0;border-radius:18px;display:grid;place-items:center;font-size:96px;font-weight:700;background:#0004 center/cover}
+.dv-body{position:relative;flex:1;min-height:0;display:flex}
+.dv-q{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;justify-content:safe center;padding:8px 58px 18px;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;font-style:italic;font-size:clamp(20px,6vw,30px);line-height:1.35}.dv-q.long{font-size:17px}
+.dv-q::before{content:'“';position:absolute;left:14px;top:4px;font:700 54px Georgia,serif;opacity:.8}
+.dv-q small{display:block;margin-top:10px;padding-top:8px;border-top:1px solid #fff5;font:700 15px system-ui,sans-serif}
+.dv-q small+small{margin:0;padding:0;border:0;font-weight:400;font-size:12px;opacity:.7}
+.dv-mark{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:8px;font-style:italic;opacity:.55}
+.dv-actions{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px}
+.dv .dv-actions button,.dv button.dv-dots{border:0;background:none;backdrop-filter:none;padding:4px;min-width:40px}.dv-actions svg{width:30px;height:30px}.dv-actions small{display:block;font-size:12px}.dv-actions .liked svg{fill:#ff3b6b;stroke:#ff3b6b}
+.dv-foot{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid #fff4;background:#0003;color:#fff}
+.dv-foot b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.dv-foot small{display:block;font-weight:400;font-size:12px;opacity:.7}
+.dv-pfp{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;background:linear-gradient(135deg,#00ff88,#00bfff) center/cover}
+.dv-dot{display:flex;justify-content:center;gap:8px;flex:none}.dv-dot i{width:30px;height:4px;border-radius:4px;background:#fff4}.dv-dot i.on{background:#2f8bff}
+.dv-edit{overflow-y:auto}.dv-edit .dv-card{flex:none;height:60vh}
 .dv-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.dv-note{text-align:center;opacity:.7;font-size:13px}
 .dv-list{padding:12px;overflow-y:auto}.dv-item{display:flex;gap:8px;align-items:center;margin:8px 0}.dv-item span{flex:1}`;
 
@@ -103,14 +110,17 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
 
   function card(q) {
     const s = q.style || {}, bg = BG[s.bg] || BG.ocean, c = el('div', 'dv-card' + (s.flip ? ' flip' : ''));
-    c.style.background = `linear-gradient(135deg,${bg[1]},${bg[2]})`;
+    c.style.background = s.bg === 'light' ? bg[1] : `linear-gradient(#0d082099,#0d0820b3),linear-gradient(135deg,${bg[1]},${bg[2]})`;
     c.style.color = INK[s.ink] || (s.bg === 'light' ? '#111' : '#fff');
     const t = el('div', 'dv-q' + (q.text.length > 120 ? ' long' : ''), q.text);
     t.style.fontFamily = (FONT[s.font] || FONT.serif)[1];
     t.style.fontWeight = s.bold ? 700 : 400;
     if (q.said) t.append(el('small', '', '— ' + q.said));
     if (q.of) t.append(el('small', '', '@' + q.of));
-    c.append(picture(el('div', 'dv-art'), q.of, q.said), t, el('div', 'dv-mark', WATERMARK));
+    const main = el('div', 'dv-main'), body = el('div', 'dv-body');
+    body.append(t, el('div', 'dv-mark', WATERMARK));
+    main.append(picture(el('div', 'dv-art'), q.of, q.said), body);
+    c.append(main);
     return c;
   }
 
@@ -143,11 +153,26 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
     loadPics([of]).then(() => { draw(); const u = page.querySelector('.dv-art')?.dataset.small; if (u) enhance(u); });
   }
 
+  const PATH = {
+    suggested: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', new: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4', top: 'M4 20v-7h4v7M10 20V4h4v16M16 20v-10h4v10',
+    liked: 'M12 20S3 14.500 3 8.500C3 3.500 10 3 12 7.500 14 3 21 3.500 21 8.500c0 6-9 11.500-9 11.500z', mine: 'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-8 15-8 16 0',
+    curses: 'M10 5l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM18 3v5M15.500 5.500h5', share: 'M14 5l7 6-7 6v-4C8 13 5 15 3 19c0-7 4-10 11-10z', trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',
+  };
+  function icon(key) {
+    const box = el('span');
+    box.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PATH[key]}"/></svg>`;
+    return box.firstChild;
+  }
+
   function header(v, current) {
-    const head = el('div', 'dv-head', 'Discovery'), top = el('div', 'dv-top');
-    head.append(btn('✕', () => v.remove()));
-    top.append(...[['suggested', '✨ For you'], ['new', '🆕 New'], ['top', '🔥 Top'], ['liked', '❤️ Liked'], ['mine', '🙂 Mine']]
-      .map(([k, label]) => btn(label, () => feed(k), k === current ? 'on' : '')), btn('🪄 Curses', curses, current === 'curses' ? 'on' : ''));
+    const head = el('div', 'dv-head'), title = el('div', '', 'Discovery'), top = el('div', 'dv-top');
+    title.append(el('small', '', 'Explore public quotes from the community'));
+    head.append(title, btn('✕', () => v.remove()));
+    top.append(...[['suggested', 'For You'], ['new', 'New'], ['top', 'Top'], ['liked', 'Liked'], ['mine', 'Mine'], ['curses', 'Curses']].map(([k, label]) => {
+      const b = btn('', () => (k === 'curses' ? curses() : feed(k)), k === current ? 'on' : '');
+      b.append(icon(k), label);
+      return b;
+    }));
     v.append(head, top);
   }
 
@@ -159,29 +184,48 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
     let next = 0, busy = false, states = {};
     const friends = await call('discFriends').catch(() => null);
     for (const k of ['friends', 'sent', 'received']) for (const id of friends?.[k] || []) states[id] = k;
-    const curseIcon = (id) => ({ friends: ['🤝', 'Friends'], sent: ['⏳', 'Cursed'], received: ['🪄', 'Curse back'] })[states[id]] || ['🪄', 'Curse'];
-    const face = (b, icon, label) => b.replaceChildren(icon, el('small', '', label));
-    const action = (icon, label, fn) => { const b = btn('', fn); face(b, icon, label); return b; };
+    const curseLabel = (id) => ({ friends: 'Friends', sent: 'Cursed', received: 'Curse back' })[states[id]] || 'Curse';
     async function share(q) {
       const text = `“${q.text}” — ${q.said || name(q.by)}`;
       if (navigator.share) await navigator.share({ text }).catch(() => {});
       else { await navigator.clipboard.writeText(text); alert('Quote copied'); }
     }
+    // Not for me and Block live behind the three dots
+    function menu(q, p) {
+      const shade = el('div', 'dv'), close = () => shade.remove();
+      shade.style.cssText = 'background:#000b;justify-content:flex-end;gap:8px;padding:16px;z-index:61';
+      shade.append(btn('🙈 Not for me', async () => { close(); await call('discHide', { qid: q.id }); p.remove(); }),
+        btn('🚫 Block', async () => { close(); if (confirm('Block this person in Discovery?')) { await call('discBlock', { qid: q.id }); feed(sort); } }),
+        btn('Cancel', close));
+      shade.onclick = (e) => { if (e.target === shade) close(); };
+      document.body.append(shade);
+    }
 
     function page(q) {
-      const p = el('div', 'dv-page'), mine = q.by === me(), side = el('div', 'dv-actions'), by = el('div', 'dv-by');
+      const p = el('div', 'dv-page'), mine = q.by === me(), c = card(q), side = el('div', 'dv-actions'), foot = el('div', 'dv-foot');
       const setLike = async (on) => { Object.assign(q, await call(on ? 'discLike' : 'discUnlike', { qid: q.id })); paint(); };
       const like = btn('', () => setLike(!q.liked));
-      const paint = () => face(like, q.liked ? '❤️' : '🤍', q.likes);
+      const paint = () => { like.className = q.liked ? 'liked' : ''; like.replaceChildren(icon('liked'), el('small', '', q.likes)); };
       paint();
-      side.append(like);
-      if (!mine) side.append(action(...curseIcon(q.by), async (b) => { states[q.by] = (await call('discFriend', { qid: q.id })).state; face(b, ...curseIcon(q.by)); }));
-      side.append(action('↗️', 'Share', () => share(q)));
-      if (mine) side.append(action('🗑️', 'Delete', async () => { if (confirm('Delete this quote?')) { await call('discDelete', { qid: q.id }); p.remove(); } }));
-      else side.append(action('🙈', 'Not for me', async () => { await call('discHide', { qid: q.id }); p.remove(); }),
-        action('🚫', 'Block', async () => { if (confirm('Block this person in Discovery?')) { await call('discBlock', { qid: q.id }); feed(sort); } }));
-      by.append(picture(el('div', 'dv-pfp'), q.by, initial(q.by)), name(q.by));
-      p.append(card(q), by, side);
+      const action = (key, label, fn) => { const b = btn('', fn); b.setAttribute('aria-label', label); b.append(icon(key)); return b; };
+      side.append(like, action('share', 'Share', () => share(q)));
+      if (mine) side.append(action('trash', 'Delete', async () => { if (confirm('Delete this quote?')) { await call('discDelete', { qid: q.id }); p.remove(); } }));
+      c.querySelector('.dv-body').append(side);
+      const who = el('b', '', name(q.by));
+      who.append(el('small', '', '@' + q.by));
+      foot.append(picture(el('div', 'dv-pfp'), q.by, initial(q.by)), who);
+      if (!mine) {
+        const curse = btn('', async () => { states[q.by] = (await call('discFriend', { qid: q.id })).state; show(); }, 'dv-curse');
+        const show = () => { curse.textContent = '✨ ' + curseLabel(q.by); };
+        show();
+        const dots = btn('⋮', () => menu(q, p), 'dv-dots');
+        dots.setAttribute('aria-label', 'More');
+        foot.append(curse, dots);
+      }
+      c.append(foot);
+      const bar = el('div', 'dv-dot');
+      bar.append(...Array.from({ length: 5 }, () => el('i')));
+      p.append(c, bar);
       p.ondblclick = (e) => { if (!e.target.closest('button') && !q.liked) setLike(true).catch(fail); };
       return p;
     }
@@ -196,6 +240,7 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
         const pages = d.items.map(page);
         box.append(...pages);
         pages.forEach((p) => watch.observe(p));
+        [...box.querySelectorAll('.dv-dot')].forEach((bar, n) => bar.children[n % 5].classList.add('on'));
         if (!box.children.length) box.append(el('div', 'dv-page dv-note', 'No quotes yet. Long press a message and tap Quote.'));
       } catch (e) { fail(e); } finally { busy = false; }
     }
