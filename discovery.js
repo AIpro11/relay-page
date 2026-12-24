@@ -44,6 +44,11 @@ const CSS = `.dv{position:fixed;inset:0;z-index:60;background:radial-gradient(ci
 .dv-thumb{width:48px;height:36px;flex:none;border-radius:9px;display:grid;place-items:center;border:1px solid #ffffff40}
 .dv-opt .dv-label{flex:1}.dv-radio{width:22px;height:22px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #fffc}.on .dv-radio{background:#fff;box-shadow:inset 0 0 0 4px #1d55b8}
 .dv .dv-heart svg{width:100%;height:100%;fill:#ff3b6b;stroke:none}
+.dv button.dv-curse{position:relative;flex:none;display:flex;align-items:center;justify-content:center;gap:9px;min-width:136px;padding:12px 20px;font-size:17px;font-weight:700;border:2px solid #d9668f;background:radial-gradient(120% 90% at 50% 115%,#e0243f 0%,#7a1433 42%,#2a1038 100%);box-shadow:0 0 14px #ff2d5599,inset 0 0 10px #ff6b8166}
+.dv button.dv-curse svg{width:24px;height:24px;color:#ff9a8b}
+.dv button.dv-curse::after{content:'';position:absolute;inset:-9px -12px;pointer-events:none;background:radial-gradient(circle 2px at 4% 30%,#ff6a4d 60%,transparent),radial-gradient(circle 1.5px at 10% 88%,#ff9a5c 60%,transparent),radial-gradient(circle 1.5px at 93% 12%,#ff9a5c 60%,transparent),radial-gradient(circle 2px at 97% 70%,#ff4d5e 60%,transparent),radial-gradient(circle 1px at 72% 3%,#ffb37a 60%,transparent)}
+.dv button.dv-curse.sent{border-color:#8d4a68;background:linear-gradient(#3a1730,#220f2b);box-shadow:inset 0 0 12px #ff2d5540;color:#ffc2cc}.dv button.dv-curse.sent::after{display:none}
+.dv button.dv-curse.friends{border-color:#9b7bff;background:linear-gradient(#3b2a78,#211650);box-shadow:0 0 12px #8b5cf680}.dv button.dv-curse.friends svg{color:#d6c7ff}.dv button.dv-curse.friends::after{display:none}
 .dv-list{padding:12px;overflow-y:auto}.dv-item{display:flex;gap:8px;align-items:center;margin:8px 0}.dv-item span{flex:1}`;
 
 export function createDiscovery({ relay, me, name, avatar, log, send, addFriends }) {
@@ -263,7 +268,7 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
       foot.append(picture(el('div', 'dv-pfp'), q.by, initial(q.by)), who);
       if (!mine) {
         const curse = btn('', async () => { states[q.by] = (await call('discFriend', { qid: q.id })).state; show(); if (states[q.by] === 'friends') addFriends([q.by]); }, 'dv-curse');
-        const show = () => { curse.textContent = '✨ ' + curseLabel(q.by); };
+        const show = () => { curse.className = 'dv-curse ' + (states[q.by] || ''); curse.replaceChildren(icon('curses'), curseLabel(q.by)); };
         show();
         const dots = btn('⋮', () => menu(q, p), 'dv-dots');
         dots.setAttribute('aria-label', 'More');
