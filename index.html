@@ -558,6 +558,7 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 <div class="btns"><button id="dlgCancel">Cancel</button><button id="dlgOk">OK</button></div></div></div>
 
 <div id="sheet" hidden><div class="card"><i class="grip"></i><div id="sheetTitle"></div>
+<button id="cu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.5 6.500L21 12l-6.500 2.500L12 21l-2.500-6.500L3 12l6.500-2.500z"/></svg><span></span></button>
 <button id="ig"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 6 2 8 2 8H4s2-2 2-8M10 20a2 2 0 004 0M3 3l18 18"/></svg><span></span></button>
 <button id="bl" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM6 6l12 12"/></svg><span></span></button>
 <button id="dc" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Delete chat</span></button>
@@ -569,7 +570,7 @@ import { createVoice } from './voice.js?v=11';
 import { createMascot, stateFor } from './mascot.js?v=17';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createDiscovery } from './discovery.js?v=18';
+import { createDiscovery } from './discovery.js?v=19';
 import { createProfile } from './profile.js?v=16';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 import { createLinkPreview } from './link-preview.js?v=1';
@@ -993,7 +994,7 @@ async function setPicture(file) { // called from the profile page when you tap y
   await save(); log('Profile picture updated');
   drawList(); drawStatus();
 }
-const discovery = createDiscovery({ relay: () => device, me: () => device?.id, name: (id) => nick(id), avatar: (id) => urls[id], log: (t) => log(t), send: (to, text) => deliver(text, null, to), addFriends: (ids) => addFriends(ids) });
+const discovery = createDiscovery({ relay: () => device, me: () => device?.id, name: (id) => nick(id), avatar: (id) => urls[id], log: (t) => log(t), send: (to, text) => deliver(text, null, to), addFriends: (ids) => addFriends(ids), dropFriend: (id) => dropFriend(id) });
 $('discBtn').onclick = () => discovery.open();
 const profile = createProfile({
   device: () => device, people: () => people, nick, urls, hue, tintOf, aes, b64, unb, sha, friendData, save, log,
@@ -1113,6 +1114,7 @@ function menu(id) {
   $('ig').onclick = () => setMode(id, mode === 'ignored' ? null : 'ignored');
   $('bl').onclick = () => setMode(id, mode === 'blocked' ? null : 'blocked');
   $('dc').onclick = () => deleteChat(id);
+  drawCurse(id);
   const card = $('sheet').firstElementChild;
   card.getAnimations().forEach((a) => a.cancel());
   card.style.transform = '';
@@ -1395,6 +1397,31 @@ function addFriends(ids) {
   if (!fresh.length) return;
   for (const id of fresh) { chats[id] ??= { msgs: [] }; people.friends[id] = 1; shareKey(id); shareStatus(id); }
   drawList(); save();
+}
+function dropFriend(id) {
+  if (!vault) return;
+  friendData(); delete people.friends[id]; delete people.sent[id]; delete people.toldStatus?.[id];
+  save();
+}
+// The Curse / Uncurse row in the chat menu
+let sheetFor = null;
+async function drawCurse(id) {
+  const b = $('cu'), text = b.lastElementChild;
+  sheetFor = id; b.disabled = true; b.onclick = null; text.textContent = 'Checking curse…';
+  try {
+    const state = await discovery.relation(id);
+    if (sheetFor !== id) return; // another chat menu was opened meanwhile
+    text.textContent = state === 'friends' || state === 'sent' ? 'Uncurse' : state === 'received' ? 'Curse back' : 'Curse';
+    b.disabled = false;
+    b.onclick = async () => {
+      closeSheet();
+      try {
+        if (state === 'friends' && !(await ask(`Remove ${nick(id)} from friends?`))) return;
+        const next = await discovery.toggle(id, state);
+        alert(next === 'friends' ? 'You are now friends ✨' : next === 'sent' ? 'Curse sent ✨' : 'Curse removed');
+      } catch (e) { log('Error: ' + e.message); alert(e.message); }
+    };
+  } catch (e) { if (sheetFor === id) text.textContent = 'Curse not available'; log('Error: ' + e.message); }
 }
 async function syncFriends() {
   if (!vault || !device) return;

@@ -50,7 +50,7 @@ const CSS = `.dv{position:fixed;inset:0;z-index:60;background:radial-gradient(ci
 .dv button.dv-curse.friends{border-color:#9b7bff;background:linear-gradient(#3b2a78,#211650);box-shadow:0 0 12px #8b5cf680}.dv button.dv-curse.friends svg{color:#d6c7ff}
 .dv-list{padding:12px;overflow-y:auto}.dv-item{display:flex;gap:8px;align-items:center;margin:8px 0}.dv-item span{flex:1}`;
 
-export function createDiscovery({ relay, me, name, avatar, log, send, addFriends }) {
+export function createDiscovery({ relay, me, name, avatar, log, send, addFriends, dropFriend }) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
   const call = (t, data) => { const r = relay(); return r ? r.adminCall(t, data, 12000) : Promise.reject(new Error('Join first in Settings')); };
@@ -235,6 +235,7 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
     const friends = await call('discFriends').catch(() => null);
     addFriends(friends?.friends || []);
     for (const k of ['friends', 'sent', 'received']) for (const id of friends?.[k] || []) states[id] = k;
+    const shows = []; // repaint every card when a curse changes
     const curseLabel = (id) => ({ friends: 'Friends', sent: 'Cursed', received: 'Curse back' })[states[id]] || 'Curse';
     async function share(q) {
       const text = `“${q.text}” — ${q.said || name(q.by)}`;
@@ -266,8 +267,21 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
       who.append(el('small', '', '@' + q.by));
       foot.append(picture(el('div', 'dv-pfp'), q.by, initial(q.by)), who);
       if (!mine) {
-        const curse = btn('', async () => { states[q.by] = (await call('discFriend', { qid: q.id })).state; show(); if (states[q.by] === 'friends') addFriends([q.by]); }, 'dv-curse');
+        const curse = btn('', async () => {
+          const was = states[q.by];
+          if (was === 'sent' || was === 'friends') { // press again to remove
+            if (was === 'friends' && !confirm(`Remove ${name(q.by)} from friends?`)) return;
+            await call('discUnfriend', { to: q.by });
+            delete states[q.by];
+            dropFriend(q.by);
+          } else {
+            states[q.by] = (await call('discFriend', { qid: q.id })).state;
+            if (states[q.by] === 'friends') addFriends([q.by]);
+          }
+          shows.forEach((paint) => paint());
+        }, 'dv-curse');
         const show = () => { curse.className = 'dv-curse ' + (states[q.by] || ''); curse.replaceChildren(icon('spark'), curseLabel(q.by)); };
+        shows.push(show);
         show();
         const dots = btn('⋮', () => menu(q, p), 'dv-dots');
         dots.setAttribute('aria-label', 'More');
@@ -333,7 +347,7 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
       if (!ids.length) list.append(el('div', 'dv-note', 'Nobody yet'));
       for (const id of ids) {
         const item = el('div', 'dv-item');
-        item.append(el('span', '', name(id)), ...actions.map(([label, t]) => btn(label, async () => { await call(t, { to: id }); if (t === 'discFriend') addFriends([id]); curses(); })));
+        item.append(el('span', '', name(id)), ...actions.map(([label, t]) => btn(label, async () => { await call(t, { to: id }); if (t === 'discFriend') addFriends([id]); else if (t === 'discUnfriend') dropFriend(id); curses(); })));
         list.append(item);
       }
     };
@@ -343,5 +357,17 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
     section('Blocked', blocked, [['Unblock', 'discUnblock']]);
   }
 
-  return { compose, sharePfp, open: () => feed() };
+  // For the chat menu: 'friends', 'sent', 'received' or ''
+  async function relation(id) {
+    const f = await call('discFriends');
+    return ['friends', 'sent', 'received'].find((k) => f?.[k]?.includes(id)) || '';
+  }
+  async function toggle(id, state) {
+    if (state === 'friends' || state === 'sent') { await call('discUnfriend', { to: id }); dropFriend(id); return ''; }
+    const next = (await call('discFriend', { to: id })).state;
+    if (next === 'friends') addFriends([id]);
+    return next;
+  }
+
+  return { compose, sharePfp, relation, toggle, open: () => feed() };
 }
