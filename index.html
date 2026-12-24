@@ -569,7 +569,7 @@ import { createVoice } from './voice.js?v=11';
 import { createMascot, stateFor } from './mascot.js?v=17';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createDiscovery } from './discovery.js?v=5';
+import { createDiscovery } from './discovery.js?v=6';
 import { createProfile } from './profile.js?v=16';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 import { createLinkPreview } from './link-preview.js?v=1';
@@ -926,7 +926,7 @@ async function openPfp(id, p, key) {
     { name: 'AES-GCM', iv: unb(p.iv), additionalData: new TextEncoder().encode(id + '|' + p.ver) }, await aes(key), unb(p.ct));
   URL.revokeObjectURL(urls[id]); delete urls[id];
   if (bytes.byteLength) urls[id] = URL.createObjectURL(new Blob([bytes]));
-  if (id === device.id) discovery.sharePfp(urls[id]).catch((e) => log('Public picture: ' + e.message));
+  if (id === device.id) device.store.get('hdpfp:' + id).then((hd) => discovery.sharePfp(urls[id], hd)).catch((e) => log('Public picture: ' + e.message));
 }
 let syncing;
 function syncPfps() {
@@ -973,10 +973,23 @@ async function compress(file) { // square 128 px, at most 24 KB
   }
   throw new Error('Picture is too large');
 }
+async function largeCopy(file) { // up to 960 px for Discovery, small enough for one message to the relay
+  const img = await createImageBitmap(file), side = Math.min(img.width, img.height);
+  for (const [size, q] of [[960, 0.85], [960, 0.7], [720, 0.75], [640, 0.65], [480, 0.6]]) {
+    const n = Math.min(size, side), c = Object.assign(document.createElement('canvas'), { width: n, height: n }), ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, n, n);
+    const data = c.toDataURL('image/webp', q);
+    if (data.startsWith('data:image/webp') && data.length <= 120000) return data;
+  }
+  return ''; // the small picture is shared instead
+}
 async function setPicture(file) { // called from the profile page when you tap your picture
   if (!vault || device?.ws?.readyState !== 1) throw new Error('Connect first');
   friendData();
-  await publish(await compress(file));
+  const small = await compress(file);
+  await device.store.set('hdpfp:' + device.id, await largeCopy(file)); // saved first: publish() shares it
+  await publish(small);
   await save(); log('Profile picture updated');
   drawList(); drawStatus();
 }

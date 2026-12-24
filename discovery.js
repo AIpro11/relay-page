@@ -6,6 +6,8 @@ const WATERMARK = 'Minecraft Community wishes you a Merry Christmas';
 const CSS = `.dv{position:fixed;inset:0;z-index:60;background:radial-gradient(circle at 30% 20%,#1a1030,#05030c);color:#fff;display:flex;flex-direction:column;font:16px system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .dv button,.dv select{font:inherit;color:#fff;background:#ffffff1a;border:1px solid #ffffff47;border-radius:30px;padding:10px 16px;margin:0;width:auto;box-shadow:none;backdrop-filter:blur(20px)}
 .dv select{background:#2b1a5e}.dv button.on{background:#5865f2}
+.dv-nav{flex:none;overflow:hidden;max-height:240px;transition:max-height .3s,opacity .3s}.dv-nav.away{max-height:0;opacity:0;pointer-events:none}
+.dv-page{touch-action:manipulation}.dv-heart{position:absolute;z-index:5;pointer-events:none;font-size:80px;margin:-50px 0 0 -40px;animation:dvh .9s ease-out forwards}@keyframes dvh{20%{transform:scale(1.3)}100%{transform:translateY(-150px);opacity:0}}
 .dv-head{display:flex;justify-content:space-between;align-items:center;margin:10px 12px 0;padding:10px 18px;border-radius:26px;background:#ffffff14;border:1px solid #ffffff40;font-size:24px;font-weight:700}
 .dv-head small{display:block;font-size:12px;font-weight:400;opacity:.75}
 .dv-top{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px 8px;flex:none}.dv-top button{display:flex;align-items:center;gap:6px;padding:8px 13px;font-size:14px;font-weight:600}
@@ -45,15 +47,15 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
   const pics = {}; // public copies, by device id
   async function loadPics(ids) {
     const need = [...new Set(ids)].filter((id) => id && !(id in pics)).slice(0, 40);
-    for (let i = 0; i < need.length; i += 10) {
-      const batch = need.slice(i, i + 10), got = await call('discPfpGet', { ids: batch }).catch(() => null);
+    for (let i = 0; i < need.length; i += 4) {
+      const batch = need.slice(i, i + 4), got = await call('discPfpGet', { ids: batch }).catch(() => null);
       if (got) for (const id of batch) pics[id] = got[id] || '';
     }
   }
   // Publishes only this device's own picture
-  async function sharePfp(url) {
-    let img = '';
-    if (url) {
+  async function sharePfp(url, large) {
+    let img = url && large ? large : '';
+    if (url && !img) {
       const blob = await (await fetch(url)).blob();
       img = await new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result.replace(/^data:[^;]*;/, 'data:image/webp;')); f.onerror = rej; f.readAsDataURL(blob); });
     }
@@ -76,6 +78,7 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
       const small = new Image();
       small.src = url;
       await small.decode();
+      if (small.naturalWidth >= 400) return; // already a large picture
       let from = small;
       for (const n of [256, 512]) {
         const c = Object.assign(document.createElement('canvas'), { width: n, height: n }), ctx = c.getContext('2d');
@@ -173,7 +176,9 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
       b.append(icon(k), label);
       return b;
     }));
-    v.append(head, top);
+    const nav = el('div', 'dv-nav');
+    nav.append(head, top);
+    v.append(nav);
   }
 
   async function feed(sort = 'suggested') {
@@ -226,7 +231,20 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
       const bar = el('div', 'dv-dot');
       bar.append(...Array.from({ length: 5 }, () => el('i')));
       p.append(c, bar);
-      p.ondblclick = (e) => { if (!e.target.closest('button') && !q.liked) setLike(true).catch(fail); };
+      let tapped = 0; // two quick taps like the quote (phones do not always send dblclick)
+      p.onclick = (e) => {
+        if (e.target.closest('button')) return;
+        const now = Date.now();
+        if (now - tapped > 350) { tapped = now; return; }
+        tapped = 0;
+        const heart = el('span', 'dv-heart', '❤️'), r = p.getBoundingClientRect();
+        heart.style.left = e.clientX - r.left + 'px';
+        heart.style.top = e.clientY - r.top + 'px';
+        p.style.position = 'relative';
+        p.append(heart);
+        setTimeout(() => heart.remove(), 900);
+        if (!q.liked) setLike(true).catch(fail);
+      };
       return p;
     }
 
@@ -244,7 +262,16 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
         if (!box.children.length) box.append(el('div', 'dv-page dv-note', 'No quotes yet. Long press a message and tap Quote.'));
       } catch (e) { fail(e); } finally { busy = false; }
     }
-    box.onscroll = () => { if (box.scrollTop + box.clientHeight * 2 > box.scrollHeight) more(); };
+    let last = 0, locked = 0;
+    box.onscroll = () => {
+      const top = box.scrollTop, move = top - last;
+      if (Math.abs(move) > 24 && Date.now() > locked) { // hiding the header resizes the feed, so ignore that for a moment
+        v.querySelector('.dv-nav').classList.toggle('away', move > 0 && top > 40);
+        locked = Date.now() + 500;
+        last = top;
+      } else if (Date.now() <= locked) last = top;
+      if (top + box.clientHeight * 2 > box.scrollHeight) more();
+    };
     more();
   }
 
