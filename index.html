@@ -569,7 +569,7 @@ import { createVoice } from './voice.js?v=11';
 import { createMascot, stateFor } from './mascot.js?v=17';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createDiscovery } from './discovery.js?v=1';
+import { createDiscovery } from './discovery.js?v=3';
 import { createProfile } from './profile.js?v=16';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 import { createLinkPreview } from './link-preview.js?v=1';
@@ -926,6 +926,7 @@ async function openPfp(id, p, key) {
     { name: 'AES-GCM', iv: unb(p.iv), additionalData: new TextEncoder().encode(id + '|' + p.ver) }, await aes(key), unb(p.ct));
   URL.revokeObjectURL(urls[id]); delete urls[id];
   if (bytes.byteLength) urls[id] = URL.createObjectURL(new Blob([bytes]));
+  if (id === device.id) discovery.sharePfp(urls[id]).catch((e) => log('Public picture: ' + e.message));
 }
 let syncing;
 function syncPfps() {
@@ -979,7 +980,7 @@ async function setPicture(file) { // called from the profile page when you tap y
   await save(); log('Profile picture updated');
   drawList(); drawStatus();
 }
-const discovery = createDiscovery({ relay: () => device, me: () => device?.id, name: (id) => nick(id), log: (t) => log(t) });
+const discovery = createDiscovery({ relay: () => device, me: () => device?.id, name: (id) => nick(id), avatar: (id) => urls[id], log: (t) => log(t) });
 $('discBtn').onclick = () => discovery.open();
 const profile = createProfile({
   device: () => device, people: () => people, nick, urls, hue, tintOf, aes, b64, unb, sha, friendData, save, log,
@@ -2025,7 +2026,7 @@ function openMenu(m) {
     actions.push({ label: 'Reply', icon: 'reply', primary: true, run: () => setReply(m) });
     actions.push({ label: 'Copy', icon: 'copy', run: safe(() => copyText(m)) });
     if (m.text && !m.attachment && !parseGifMessage(m.text))
-      actions.push({ label: 'Quote', icon: 'quote', run: () => discovery.compose(m.text, m.out ? (people.nick[device.id] || device.id) : nick(to)) });
+      actions.push({ label: 'Quote', icon: 'quote', run: () => discovery.compose(m.text, m.out ? (people.nick[device.id] || device.id) : nick(to), m.out ? device.id : to) });
     if (m.out && m.mid && !m.attachment && !parseGifMessage(m.text) && Date.now() - m.t < UNSEND_WINDOW)
       actions.push({ label: 'Edit', icon: 'edit', run: () => startEdit(m) });
     if (msgId(m)) actions.push({ label: m.pinned ? 'Unpin' : 'Pin', icon: 'pin', run: safe(() => setPin(to, m, !m.pinned)) });
