@@ -6,7 +6,10 @@ const WATERMARK = 'Minecraft Community wishes you a Merry Christmas';
 const CSS = `.dv{position:fixed;inset:0;z-index:60;background:radial-gradient(circle at 30% 20%,#1a1030,#05030c);color:#fff;display:flex;flex-direction:column;font:16px system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .dv button,.dv select{font:inherit;color:#fff;background:#ffffff1a;border:1px solid #ffffff47;border-radius:30px;padding:10px 16px;margin:0;width:auto;box-shadow:none}
 .dv select{background:#2b1a5e}.dv button.on{background:#5865f2}
-.dv-nav{flex:none;overflow:hidden;max-height:240px;transition:max-height .22s ease-out,opacity .18s}.dv-nav.away{max-height:0;opacity:0;pointer-events:none}
+.dv-nav{flex:none}
+.dv-nav.float{position:absolute;left:0;right:0;top:env(safe-area-inset-top);z-index:6;padding-top:1px;background:#140e2859;border-bottom:1px solid #ffffff26;border-radius:0 0 28px 28px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:transform .22s ease-out,visibility .22s}
+.dv-nav.away{transform:translateY(calc(-100% - env(safe-area-inset-top)));visibility:hidden}
+.dv-page.dv-note{padding-top:180px}
 .dv-page{touch-action:manipulation;contain:layout paint}.dv-heart{position:absolute;z-index:5;pointer-events:none;font-size:80px;margin:-50px 0 0 -40px;animation:dvh .9s ease-out forwards}@keyframes dvh{20%{transform:scale(1.3)}100%{transform:translateY(-150px);opacity:0}}
 .dv-head{display:flex;justify-content:space-between;align-items:center;margin:10px 12px 0;padding:10px 18px;border-radius:26px;background:#ffffff14;border:1px solid #ffffff40;font-size:24px;font-weight:700}
 .dv-head small{display:block;font-size:12px;font-weight:400;opacity:.75}
@@ -177,7 +180,7 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
       b.append(icon(k), label);
       return b;
     }));
-    const nav = el('div', 'dv-nav');
+    const nav = el('div', current === 'curses' ? 'dv-nav' : 'dv-nav float');
     nav.append(head, top);
     v.append(nav);
   }
@@ -266,14 +269,13 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
         if (!box.children.length) box.append(el('div', 'dv-page dv-note', 'No quotes yet. Long press a message and tap Quote.'));
       } catch (e) { fail(e); } finally { busy = false; }
     }
-    let last = 0, locked = 0;
+    let last = 0;
     box.onscroll = () => {
       const top = box.scrollTop, move = top - last;
-      if (Math.abs(move) > 24 && Date.now() > locked) { // hiding the header resizes the feed, so ignore that for a moment
+      if (Math.abs(move) > 24) { // the header floats over the feed, so cards never resize
         v.querySelector('.dv-nav').classList.toggle('away', move > 0 && top > 40);
-        locked = Date.now() + 500;
         last = top;
-      } else if (Date.now() <= locked) last = top;
+      }
       if (top + box.clientHeight * 2 > box.scrollHeight) more();
     };
     more();
