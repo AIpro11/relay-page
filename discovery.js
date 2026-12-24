@@ -10,7 +10,7 @@ const CSS = `.dv{position:fixed;inset:0;z-index:60;background:radial-gradient(ci
 .dv-nav.float{position:absolute;left:0;right:0;top:env(safe-area-inset-top);z-index:6;padding-top:1px;background:#140e2859;border-bottom:1px solid #ffffff26;border-radius:0 0 28px 28px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:transform .22s ease-out,visibility .22s}
 .dv-nav.away{transform:translateY(calc(-100% - env(safe-area-inset-top)));visibility:hidden}
 .dv-feed .dv-page:first-child{padding-top:calc(var(--nav,190px) + 8px)}
-.dv-page{touch-action:manipulation;contain:layout paint}.dv-heart{position:absolute;z-index:5;pointer-events:none;width:96px;height:96px;margin:-48px 0 0 -48px;filter:drop-shadow(0 0 14px #ff3b8acc);animation:dvh .9s ease-out forwards}@keyframes dvh{20%{transform:scale(1.3)}100%{transform:translateY(-150px);opacity:0}}
+.dv-page{touch-action:manipulation;contain:layout paint}.dv-heart{position:absolute;z-index:5;pointer-events:none;width:96px;height:96px;margin:-48px 0 0 -48px;animation:dvh .9s ease-out forwards}@keyframes dvh{20%{transform:scale(1.3)}100%{transform:translateY(-150px);opacity:0}}
 .dv-head{display:flex;justify-content:space-between;align-items:center;margin:10px 12px 0;padding:10px 18px;border-radius:26px;background:#ffffff14;border:1px solid #ffffff40;font-size:24px;font-weight:700}
 .dv-head small{display:block;font-size:12px;font-weight:400;opacity:.75}
 .dv-top{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px 8px;flex:none}.dv-top button{display:flex;align-items:center;gap:6px;padding:8px 13px;font-size:14px;font-weight:600}
@@ -43,10 +43,10 @@ const CSS = `.dv{position:fixed;inset:0;z-index:60;background:radial-gradient(ci
 .dv button.dv-opt.on{background:linear-gradient(#24478f,#142a66);border-color:#4f8dff}
 .dv-thumb{width:48px;height:36px;flex:none;border-radius:9px;display:grid;place-items:center;border:1px solid #ffffff40}
 .dv-opt .dv-label{flex:1}.dv-radio{width:22px;height:22px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #fffc}.on .dv-radio{background:#fff;box-shadow:inset 0 0 0 4px #1d55b8}
-.dv .dv-heart svg{width:100%;height:100%;fill:url(#dvLove);stroke:#fff;stroke-width:.8}.dv .dv-heart svg .shine{fill:none;stroke:#fffc;stroke-width:1.4}
+.dv .dv-heart svg{width:100%;height:100%;fill:#ff3b6b;stroke:none}
 .dv-list{padding:12px;overflow-y:auto}.dv-item{display:flex;gap:8px;align-items:center;margin:8px 0}.dv-item span{flex:1}`;
 
-export function createDiscovery({ relay, me, name, avatar, log, send }) {
+export function createDiscovery({ relay, me, name, avatar, log, send, addFriends }) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
   const call = (t, data) => { const r = relay(); return r ? r.adminCall(t, data, 12000) : Promise.reject(new Error('Join first in Settings')); };
@@ -229,6 +229,7 @@ export function createDiscovery({ relay, me, name, avatar, log, send }) {
     v.style.setProperty('--nav', v.querySelector('.dv-nav').offsetHeight + 'px'); // first page starts below the floating header
     let next = 0, busy = false, states = {};
     const friends = await call('discFriends').catch(() => null);
+    addFriends(friends?.friends || []);
     for (const k of ['friends', 'sent', 'received']) for (const id of friends?.[k] || []) states[id] = k;
     const curseLabel = (id) => ({ friends: 'Friends', sent: 'Cursed', received: 'Curse back' })[states[id]] || 'Curse';
     async function share(q) {
@@ -261,7 +262,7 @@ export function createDiscovery({ relay, me, name, avatar, log, send }) {
       who.append(el('small', '', '@' + q.by));
       foot.append(picture(el('div', 'dv-pfp'), q.by, initial(q.by)), who);
       if (!mine) {
-        const curse = btn('', async () => { states[q.by] = (await call('discFriend', { qid: q.id })).state; show(); }, 'dv-curse');
+        const curse = btn('', async () => { states[q.by] = (await call('discFriend', { qid: q.id })).state; show(); if (states[q.by] === 'friends') addFriends([q.by]); }, 'dv-curse');
         const show = () => { curse.textContent = '✨ ' + curseLabel(q.by); };
         show();
         const dots = btn('⋮', () => menu(q, p), 'dv-dots');
@@ -279,7 +280,7 @@ export function createDiscovery({ relay, me, name, avatar, log, send }) {
         if (now - tapped > 350) { tapped = now; return; }
         tapped = 0;
         const heart = el('span', 'dv-heart'), r = p.getBoundingClientRect();
-        heart.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="dvLove" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7ac8"/><stop offset=".55" stop-color="#ff3b6b"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><path d="${PATH.liked}"/><path class="shine" d="M5.5 9c0-2 1.3-3.3 3-3.4"/></svg>`;
+        heart.append(icon('liked'));
         heart.style.left = e.clientX - r.left + 'px';
         heart.style.top = e.clientY - r.top + 'px';
         p.style.position = 'relative';
@@ -322,12 +323,13 @@ export function createDiscovery({ relay, me, name, avatar, log, send }) {
     v.append(list);
     const [f, blocked] = await Promise.all([call('discFriends'), call('discBlocks')]).catch((e) => { fail(e); return []; });
     if (!f) return;
+    addFriends(f.friends);
     const section = (title, ids, actions) => {
       list.append(el('h3', '', title));
       if (!ids.length) list.append(el('div', 'dv-note', 'Nobody yet'));
       for (const id of ids) {
         const item = el('div', 'dv-item');
-        item.append(el('span', '', name(id)), ...actions.map(([label, t]) => btn(label, async () => { await call(t, { to: id }); curses(); })));
+        item.append(el('span', '', name(id)), ...actions.map(([label, t]) => btn(label, async () => { await call(t, { to: id }); if (t === 'discFriend') addFriends([id]); curses(); })));
         list.append(item);
       }
     };

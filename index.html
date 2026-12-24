@@ -569,7 +569,7 @@ import { createVoice } from './voice.js?v=11';
 import { createMascot, stateFor } from './mascot.js?v=17';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createDiscovery } from './discovery.js?v=12';
+import { createDiscovery } from './discovery.js?v=16';
 import { createProfile } from './profile.js?v=16';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 import { createLinkPreview } from './link-preview.js?v=1';
@@ -993,7 +993,7 @@ async function setPicture(file) { // called from the profile page when you tap y
   await save(); log('Profile picture updated');
   drawList(); drawStatus();
 }
-const discovery = createDiscovery({ relay: () => device, me: () => device?.id, name: (id) => nick(id), avatar: (id) => urls[id], log: (t) => log(t), send: (to, text) => deliver(text, null, to) });
+const discovery = createDiscovery({ relay: () => device, me: () => device?.id, name: (id) => nick(id), avatar: (id) => urls[id], log: (t) => log(t), send: (to, text) => deliver(text, null, to), addFriends: (ids) => addFriends(ids) });
 $('discBtn').onclick = () => discovery.open();
 const profile = createProfile({
   device: () => device, people: () => people, nick, urls, hue, tintOf, aes, b64, unb, sha, friendData, save, log,
@@ -1387,6 +1387,21 @@ function add(id, text, out, mid, extra = {}) {
   drawList(); if (open === id) drawChat();
   return save();
 }
+// Cursed friends get a chat in the list straight away, even with no messages yet
+function addFriends(ids) {
+  if (!vault) return;
+  friendData();
+  const fresh = ids.filter((id) => id !== device.id && !(chats[id] && people.friends[id]));
+  if (!fresh.length) return;
+  for (const id of fresh) { chats[id] ??= { msgs: [] }; people.friends[id] = 1; shareKey(id); shareStatus(id); }
+  drawList(); save();
+}
+async function syncFriends() {
+  if (!vault || !device) return;
+  try { addFriends((await device.adminCall('discFriends', undefined, 12000))?.friends || []); }
+  catch (e) { log('Friends: ' + e.message); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncFriends(); });
 function show(id) {
   cancelRec();
   open = id; replyTo = null; pinIdx = 0; if (chats[id]) chats[id].unread = false;
@@ -1575,7 +1590,7 @@ async function join() {
         people.act = m.acts || {};
         waiting.remove();
         $('status').textContent = '· ' + d.id; $('banner').textContent = '';
-        setTimeout(() => { drawList(); tellAll(); friendData(); d.online.forEach(shareKey); d.online.forEach(shareStatus); shareActAll(); syncPfps(); });
+        setTimeout(() => { drawList(); tellAll(); friendData(); d.online.forEach(shareKey); d.online.forEach(shareStatus); shareActAll(); syncPfps(); syncFriends(); });
       });
       d.ws.addEventListener('close', (e) => {
         $('status').textContent = '· offline'; isAdmin = false; drawAdmin();
