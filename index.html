@@ -569,7 +569,7 @@ import { createVoice } from './voice.js?v=11';
 import { createMascot, stateFor } from './mascot.js?v=17';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createDiscovery } from './discovery.js?v=10';
+import { createDiscovery } from './discovery.js?v=11';
 import { createProfile } from './profile.js?v=16';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 import { createLinkPreview } from './link-preview.js?v=1';
@@ -993,7 +993,7 @@ async function setPicture(file) { // called from the profile page when you tap y
   await save(); log('Profile picture updated');
   drawList(); drawStatus();
 }
-const discovery = createDiscovery({ relay: () => device, me: () => device?.id, name: (id) => nick(id), avatar: (id) => urls[id], log: (t) => log(t) });
+const discovery = createDiscovery({ relay: () => device, me: () => device?.id, name: (id) => nick(id), avatar: (id) => urls[id], log: (t) => log(t), send: (to, text) => deliver(text, null, to) });
 $('discBtn').onclick = () => discovery.open();
 const profile = createProfile({
   device: () => device, people: () => people, nick, urls, hue, tintOf, aes, b64, unb, sha, friendData, save, log,
@@ -1675,9 +1675,9 @@ $('stitle').onclick = async () => {
 on('done', () => page('home'));
 on('back', () => { open = null; page('home'); drawList(); drawMascot(); });
 on('new', async () => { const id = (await ask('Friend’s device name', true))?.trim(); if (/^[\w-]{1,32}$/.test(id || '')) show(id); });
-async function deliver(text, reply) {
+async function deliver(text, reply, to = open) {
   const wire = reply ? REPLY + JSON.stringify({ q: reply.q, o: reply.mine ? 1 : 0, x: text }) : text;
-  const to = open, mid = await device.send(to, wire);
+  const mid = await device.send(to, wire);
   friendData(); people.friends[to] = 1; shareKey(to); shareStatus(to); save();
   add(to, text, true, mid, { id: mid, ...(reply ? { reply } : {}) });
   setTimeout(() => { // still not delivered: ask the Worker to notify the friend
@@ -2039,7 +2039,7 @@ function openMenu(m) {
     actions.push({ label: 'Reply', icon: 'reply', primary: true, run: () => setReply(m) });
     actions.push({ label: 'Copy', icon: 'copy', run: safe(() => copyText(m)) });
     if (m.text && !m.attachment && !parseGifMessage(m.text))
-      actions.push({ label: 'Quote', icon: 'quote', run: () => discovery.compose(m.text, m.out ? (people.nick[device.id] || device.id) : nick(to), m.out ? device.id : to) });
+      actions.push({ label: 'Quote', icon: 'quote', run: () => discovery.compose(m.text, m.out ? (people.nick[device.id] || device.id) : nick(to), m.out ? device.id : to, to) });
     if (m.out && m.mid && !m.attachment && !parseGifMessage(m.text) && Date.now() - m.t < UNSEND_WINDOW)
       actions.push({ label: 'Edit', icon: 'edit', run: () => startEdit(m) });
     if (msgId(m)) actions.push({ label: m.pinned ? 'Unpin' : 'Pin', icon: 'pin', run: safe(() => setPin(to, m, !m.pinned)) });

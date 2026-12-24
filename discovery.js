@@ -1,5 +1,5 @@
 // Quote discovery: card editor, vertical feed, curses (friend requests) and blocking.
-const BG = { dark: ['🌑 Classic dark', '#0a0a0a', '#0a0a0a'], light: ['☀️ Light', '#f5f4f0', '#f5f4f0'], aurora: ['🌌 Aurora gradient', '#2d145f', '#7d5aff'], sunset: ['🌅 Sunset gradient', '#370a2d', '#e65037'], ocean: ['🌊 Ocean gradient', '#051428', '#19827d'] };
+const BG = { dark: ['Classic dark', '#0a0a0a', '#0a0a0a'], light: ['Light', '#f5f4f0', '#f5f4f0'], aurora: ['Aurora gradient', '#2d145f', '#7d5aff'], sunset: ['Sunset gradient', '#370a2d', '#e65037'], ocean: ['Ocean gradient', '#051428', '#19827d'] };
 const FONT = { classic: ['Classic', 'system-ui,sans-serif'], serif: ['Serif', 'Georgia,serif'], mono: ['Typewriter', 'ui-monospace,monospace'], hand: ['Handwritten', 'cursive'] };
 const INK = ['', '#ffd84d', '#7ee7ff', '#ff9ad5'];
 const WATERMARK = 'Minecraft Community wishes you a Merry Christmas';
@@ -35,9 +35,17 @@ const CSS = `.dv{position:fixed;inset:0;z-index:60;background:radial-gradient(ci
 .dv-dot{display:flex;justify-content:center;gap:8px;flex:none}.dv-dot i{width:30px;height:4px;border-radius:4px;background:#fff4}.dv-dot i.on{background:#2f8bff}
 .dv-edit{overflow-y:auto}.dv-edit .dv-card{flex:none;height:60vh}
 .dv-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.dv-note{text-align:center;opacity:.7;font-size:13px}
+.dv button.dv-pick{display:flex;justify-content:space-between;gap:12px;width:100%;border-radius:18px;padding:14px 18px;flex:none}
+.dv.dv-shade{z-index:61;background:#07051599;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);justify-content:center;align-items:center;padding:20px}
+.dv-pop{width:100%;max-width:380px;max-height:100%;overflow-y:auto;box-sizing:border-box;padding:16px;border-radius:28px;background:#2a2448d9;border:1px solid #ffffff59}
+.dv-pop-head{display:flex;align-items:center;gap:12px;font-size:21px;margin-bottom:8px}.dv-pop-head b{flex:1;font-weight:600}.dv .dv-pop-head button{border:0;background:none;padding:6px 10px}
+.dv button.dv-opt{display:flex;align-items:center;gap:16px;width:100%;margin-top:10px;padding:14px 16px;border-radius:18px;text-align:left;font-size:18px}
+.dv button.dv-opt.on{background:linear-gradient(#24478f,#142a66);border-color:#4f8dff}
+.dv-thumb{width:48px;height:36px;flex:none;border-radius:9px;display:grid;place-items:center;border:1px solid #ffffff40}
+.dv-opt .dv-label{flex:1}.dv-radio{width:22px;height:22px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid #fffc}.on .dv-radio{background:#fff;box-shadow:inset 0 0 0 4px #1d55b8}
 .dv-list{padding:12px;overflow-y:auto}.dv-item{display:flex;gap:8px;align-items:center;margin:8px 0}.dv-item span{flex:1}`;
 
-export function createDiscovery({ relay, me, name, avatar, log }) {
+export function createDiscovery({ relay, me, name, avatar, log, send }) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
   const call = (t, data) => { const r = relay(); return r ? r.adminCall(t, data, 12000) : Promise.reject(new Error('Join first in Settings')); };
@@ -131,16 +139,36 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
     return c;
   }
 
-  function compose(text, said, of) {
+  function compose(text, said, of, chat) {
     const v = screen(), style = { bg: 'ocean', font: 'serif', ink: 0, flip: false, bold: true };
     const q = { text: text.slice(0, 400), said, of, style }, page = el('div', 'dv-page dv-edit');
-    const pick = (map, key) => {
-      const sel = el('select');
-      for (const k in map) sel.add(new Option(map[k][0], k));
-      sel.value = style[key];
-      sel.onchange = () => { style[key] = sel.value; draw(); };
-      return sel;
-    };
+    const GLYPH = { dark: '🌙', light: '☀️' };
+    // A button that opens a glass popup of choices
+    function pick(map, key, title, symbol) {
+      return btn('', () => {
+        const shade = el('div', 'dv dv-shade'), pop = el('div', 'dv-pop'), head = el('div', 'dv-pop-head');
+        head.append(el('span', '', symbol), el('b', '', title), btn('✕', () => shade.remove()));
+        pop.append(head);
+        for (const k in map) {
+          const sample = el('span', key === 'bg' ? 'dv-thumb' : '', key === 'bg' ? GLYPH[k] || '' : 'Aa');
+          if (key === 'bg') sample.style.background = `linear-gradient(135deg,${map[k][1]},${map[k][2]})`;
+          else sample.style.fontFamily = map[k][1];
+          const label = el('span', 'dv-label', map[k][0]);
+          if (key === 'font') label.style.fontFamily = map[k][1];
+          const opt = btn('', () => { style[key] = k; shade.remove(); draw(); }, 'dv-opt' + (style[key] === k ? ' on' : ''));
+          opt.append(sample, label, el('span', 'dv-radio'));
+          pop.append(opt);
+        }
+        shade.append(pop);
+        shade.onclick = (e) => { if (e.target === shade) shade.remove(); };
+        document.body.append(shade);
+      }, 'dv-pick');
+    }
+    function chooser(map, key, title, symbol) {
+      const b = pick(map, key, title, symbol);
+      b.append(el('span', '', `${symbol}  ${map[style[key]][0]}`), el('span', '', '▾'));
+      return b;
+    }
     const any = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
     function draw() {
       page.replaceChildren(card(q),
@@ -151,8 +179,12 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
           btn('📌 Post', async (b) => {
             b.disabled = true;
             try { await call('discPost', q); feed('new'); } finally { b.disabled = false; }
-          })),
-        pick(BG, 'bg'), pick(FONT, 'font'),
+          }),
+          ...(chat ? [btn('💬 Message', async (b) => {
+            b.disabled = true;
+            try { await send(chat, `“${q.text}” — ${q.said || name(of)}`); v.remove(); } finally { b.disabled = false; }
+          })] : [])),
+        chooser(BG, 'bg', 'Background Theme', '🎨'), chooser(FONT, 'font', 'Font Style', 'Aa'),
         el('div', 'dv-note', 'Posts and profile pictures in Discovery are public to everyone on this relay.'));
     }
     v.append(row(btn('✕ Close', () => v.remove())), page);
