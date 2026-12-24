@@ -54,9 +54,49 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
     pics[me()] = img;
   }
 
+  // The server only holds small pictures; this phone enlarges them in two steps (256, then 512 and sharpened)
+  const ready = new Map(), working = new Map(); // small url → best version so far / job
+  function sharpen(ctx, n) {
+    const img = ctx.getImageData(0, 0, n, n), d = img.data, src = d.slice(), w = n * 4;
+    for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) for (let c = 0; c < 3; c++) {
+      const i = y * w + x * 4 + c;
+      d[i] = src[i] + 0.35 * (4 * src[i] - src[i - 4] - src[i + 4] - src[i - w] - src[i + w]);
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  function enhance(url) {
+    if (!working.has(url)) working.set(url, (async () => {
+      const small = new Image();
+      small.src = url;
+      await small.decode();
+      let from = small;
+      for (const n of [256, 512]) {
+        const c = Object.assign(document.createElement('canvas'), { width: n, height: n }), ctx = c.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(from, 0, 0, n, n);
+        if (n === 512) sharpen(ctx, n);
+        ready.set(url, c.toDataURL('image/webp', 0.92));
+        for (const e of document.querySelectorAll('.dv-art')) if (e.dataset.small === url) e.style.backgroundImage = `url("${ready.get(url)}")`;
+        from = c;
+        await new Promise((r) => setTimeout(r, 30)); // let the screen draw between steps
+      }
+    })().catch(() => working.delete(url))); // the small picture stays if this fails
+    return working.get(url);
+  }
+  // The quote on screen first, then the next two, so they are ready before you swipe to them
+  async function prepare(page) {
+    for (let p = page, i = 0; p && i < 3; p = p.nextElementSibling, i++) {
+      const url = p.querySelector('.dv-art')?.dataset.small;
+      if (url) await enhance(url);
+    }
+  }
+
   function picture(box, id, label) {
     const url = id && (pics[id] || avatar(id));
-    if (url) box.style.backgroundImage = `url("${url}")`;
+    if (url) {
+      box.dataset.small = url;
+      box.style.backgroundImage = `url("${ready.get(url) || url}")`;
+    }
     else box.textContent = (label || '?')[0].toUpperCase();
     return box;
   }
@@ -100,7 +140,7 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
     }
     v.append(row(btn('✕ Close', () => v.remove())), page);
     draw();
-    loadPics([of]).then(draw);
+    loadPics([of]).then(() => { draw(); const u = page.querySelector('.dv-art')?.dataset.small; if (u) enhance(u); });
   }
 
   function header(v, current) {
@@ -113,6 +153,7 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
 
   async function feed(sort = 'suggested') {
     const v = screen(), box = el('div', 'dv-feed');
+    const watch = new IntersectionObserver((seen) => seen.forEach((e) => e.isIntersecting && prepare(e.target)), { root: box, threshold: 0.6 });
     header(v, sort);
     v.append(box);
     let next = 0, busy = false, states = {};
@@ -152,7 +193,9 @@ export function createDiscovery({ relay, me, name, avatar, log }) {
         const d = await call('discFeed', { sort, offset: next });
         next = d.next;
         await loadPics(d.items.flatMap((q) => [q.of, q.by]));
-        box.append(...d.items.map(page));
+        const pages = d.items.map(page);
+        box.append(...pages);
+        pages.forEach((p) => watch.observe(p));
         if (!box.children.length) box.append(el('div', 'dv-page dv-note', 'No quotes yet. Long press a message and tap Quote.'));
       } catch (e) { fail(e); } finally { busy = false; }
     }
