@@ -53,7 +53,12 @@ const CSS = `.dv{position:fixed;inset:0;z-index:60;background:radial-gradient(ci
 export function createDiscovery({ relay, me, name, avatar, log, send, addFriends, dropFriend }) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
-  const call = (t, data) => { const r = relay(); return r ? r.adminCall(t, data, 12000) : Promise.reject(new Error('Join first in Settings')); };
+  const request = (t, data) => { const r = relay(); return r ? r.adminCall(t, data, 12000) : Promise.reject(new Error('Join first in Settings')); };
+  const call = async (t, data) => {
+    const r = await request(t, data);
+    if (t === 'discFriends') remember(r);
+    return r;
+  };
   const fail = (e) => { log('Error: ' + e.message); alert(e.message); };
   const btn = (label, fn, cls) => { const b = el('button', cls, label); b.type = 'button'; b.onclick = () => Promise.resolve(fn(b)).catch(fail); return b; };
   const row = (...kids) => { const d = el('div', 'dv-row'); d.append(...kids); return d; };
@@ -269,16 +274,16 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
       if (!mine) {
         const curse = btn('', async () => {
           const was = states[q.by];
-          if (was === 'sent' || was === 'friends') { // press again to remove
-            if (was === 'friends' && !confirm(`Remove ${name(q.by)} from friends?`)) return;
-            await call('discUnfriend', { to: q.by });
-            delete states[q.by];
-            dropFriend(q.by);
-          } else {
-            states[q.by] = (await call('discFriend', { qid: q.id })).state;
-            if (states[q.by] === 'friends') addFriends([q.by]);
-          }
-          shows.forEach((paint) => paint());
+          const remove = was === 'sent' || was === 'friends'; // press again to remove
+          if (was === 'friends' && !confirm(`Remove ${name(q.by)} from friends?`)) return;
+          const set = (state) => { if (state) states[q.by] = state; else delete states[q.by]; note(q.by, state || ''); shows.forEach((paint) => paint()); };
+          set(guess(was));
+          try {
+            if (remove) { await call('discUnfriend', { to: q.by }); dropFriend(q.by); return; }
+            const next = (await call('discFriend', { qid: q.id })).state;
+            set(next);
+            if (next === 'friends') addFriends([q.by]);
+          } catch (e) { set(was); throw e; }
         }, 'dv-curse');
         const show = () => { curse.className = 'dv-curse ' + (states[q.by] || ''); curse.replaceChildren(icon('spark'), curseLabel(q.by)); };
         shows.push(show);
@@ -357,17 +362,28 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
     section('Blocked', blocked, [['Unblock', 'discUnblock']]);
   }
 
-  // For the chat menu: 'friends', 'sent', 'received' or ''
-  async function relation(id) {
+  // For the chat menu: 'friends', 'sent', 'received' or ''. peek answers at once from the last server reply (null if none yet)
+  let known = null;
+  const peek = (id) => known && (known[id] || '');
+  const guess = (state) => state === 'friends' || state === 'sent' ? '' : state === 'received' ? 'friends' : 'sent';
+  const note = (id, state) => { if (known) known[id] = state; };
+  function remember(f) {
+    known = {};
+    for (const k of ['sent', 'received', 'friends']) for (const id of f?.[k] || []) known[id] = k;
+  }
+  async function refresh() {
     const f = await call('discFriends');
-    return ['friends', 'sent', 'received'].find((k) => f?.[k]?.includes(id)) || '';
+    addFriends(f?.friends || []);
   }
   async function toggle(id, state) {
-    if (state === 'friends' || state === 'sent') { await call('discUnfriend', { to: id }); dropFriend(id); return ''; }
-    const next = (await call('discFriend', { to: id })).state;
-    if (next === 'friends') addFriends([id]);
-    return next;
+    note(id, guess(state)); // show the change now, undo it if the server says no
+    try {
+      if (state === 'friends' || state === 'sent') { await call('discUnfriend', { to: id }); note(id, ''); dropFriend(id); return; }
+      const next = (await call('discFriend', { to: id })).state;
+      note(id, next);
+      if (next === 'friends') addFriends([id]);
+    } catch (e) { note(id, state); throw e; }
   }
 
-  return { compose, sharePfp, relation, toggle, open: () => feed() };
+  return { compose, sharePfp, peek, guess, refresh, toggle, open: () => feed() };
 }

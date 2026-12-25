@@ -570,7 +570,7 @@ import { createVoice } from './voice.js?v=11';
 import { createMascot, stateFor } from './mascot.js?v=17';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createDiscovery } from './discovery.js?v=19';
+import { createDiscovery } from './discovery.js?v=21';
 import { createProfile } from './profile.js?v=16';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 import { createLinkPreview } from './link-preview.js?v=1';
@@ -1407,25 +1407,28 @@ function dropFriend(id) {
 let sheetFor = null;
 async function drawCurse(id) {
   const b = $('cu'), text = b.lastElementChild;
-  sheetFor = id; b.disabled = true; b.onclick = null; text.textContent = 'Checking curse…';
-  try {
-    const state = await discovery.relation(id);
-    if (sheetFor !== id) return; // another chat menu was opened meanwhile
+  const paint = (state) => {
     text.textContent = state === 'friends' || state === 'sent' ? 'Uncurse' : state === 'received' ? 'Curse back' : 'Curse';
     b.disabled = false;
     b.onclick = async () => {
       closeSheet();
       try {
         if (state === 'friends' && !(await ask(`Remove ${nick(id)} from friends?`))) return;
-        const next = await discovery.toggle(id, state);
-        alert(next === 'friends' ? 'You are now friends ✨' : next === 'sent' ? 'Curse sent ✨' : 'Curse removed');
-      } catch (e) { log('Error: ' + e.message); alert(e.message); }
+        await discovery.toggle(id, state);
+      } catch (e) { log('Error: ' + e.message); alert('That did not work: ' + e.message); }
     };
-  } catch (e) { if (sheetFor === id) text.textContent = 'Curse not available'; log('Error: ' + e.message); }
+  };
+  sheetFor = id;
+  const cached = discovery.peek(id);
+  if (cached === null) { b.disabled = true; b.onclick = null; text.textContent = 'Checking curse…'; } else paint(cached);
+  try {
+    await discovery.refresh();
+    if (sheetFor === id) paint(discovery.peek(id)); // another chat menu may have opened meanwhile
+  } catch (e) { if (sheetFor === id && cached === null) text.textContent = 'Curse not available'; log('Error: ' + e.message); }
 }
 async function syncFriends() {
   if (!vault || !device) return;
-  try { addFriends((await device.adminCall('discFriends', undefined, 12000))?.friends || []); }
+  try { await discovery.refresh(); }
   catch (e) { log('Friends: ' + e.message); }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncFriends(); });
