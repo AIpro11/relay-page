@@ -1442,6 +1442,10 @@ holdMenu($('peer'), null, null);
 const make = () => {
   try { localStorage.relay = JSON.stringify(Object.fromEntries(fields.map((f) => [f, $(f).value.trim()]))); } catch {}
   if (device) return device;
+  if (!/^[A-Za-z0-9_-]{1,32}$/.test($('name').value.trim())) { // the server refuses other names without saying why
+    const msg = 'Device name can only use letters, numbers, _ and - (up to 32). No spaces. Try something like Sri_Shashi.';
+    alert(msg); throw new Error(msg);
+  }
   device = new RelayClient({
     url: RELAY_URL, id: $('name').value.trim(), caPublicKey: JSON.parse($('pub').value),
     onMessage: (m) => {
