@@ -1437,7 +1437,7 @@ async function drawCurse(id) {
 async function syncFriends() {
   if (!vault || !device || !signedIn) return; // a device still waiting for approval has nothing to sync
   try { await discovery.refresh(); }
-  catch (e) { log('Friends: ' + e.message); }
+  catch { /* background sync: the connection may be asleep, the next visit retries */ }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncFriends(); });
 function show(id) {
