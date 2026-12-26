@@ -647,6 +647,52 @@ export class RelayClient {
     });
   }
 
+  // Used by voice.js: lock a short secret (the call key) for one friend with the same forward-secret method as messages.
+  // Returns { iv, ct, epk, pid } (or { iv, ct } without a fresh prekey), or null if we cannot protect it yet.
+  async fsSeal(peer, text, aad) {
+    try {
+      if (!ID_RE.test(peer)) return null;
+      const reply = await this.fetchKey(peer);
+      const cert = reply?.cert && (await readCertificate(this.caPublicKey, reply.cert, peer));
+      if (!cert) return null;
+      const pre = await this.checkPrekey(reply.pre, cert);
+      if (pre) {
+        const eph = await crypto.subtle.generateKey(EC_DH, false, ['deriveBits']);
+        const epk = pubJwk(await crypto.subtle.exportKey('jwk', eph.publicKey));
+        const theirs = await crypto.subtle.importKey('jwk', cert.dh, EC_DH, false, []);
+        const key = await fsKey([
+          await dhBytes(eph.privateKey, pre.key), await dhBytes(this.keys.dh.privateKey, pre.key), await dhBytes(eph.privateKey, theirs),
+        ], `${this.id}|${peer}|${pre.id}|${epk.x}|${epk.y}`);
+        return { ...(await seal(key, text, aad)), epk, pid: pre.id };
+      }
+      if (this.requireFS) return null;
+      const key = await this.sharedKey(peer, reply.cert);
+      return key ? await seal(key, text, aad) : null;
+    } catch (e) { console.error('fsSeal failed', e); return null; }
+  }
+
+  // The other half: open a box made by fsSeal. Returns the text, or null if it is forged, old or not for us.
+  async fsOpen(from, certBox, m, aad) {
+    try {
+      const cert = certBox && (await readCertificate(this.caPublicKey, certBox, from));
+      if (!cert) return null;
+      let key;
+      if (m.epk && m.pid) {
+        const rec = await this.store.get('pre:' + m.pid);
+        if (!rec) return null; // that prekey is already deleted
+        const epk = await crypto.subtle.importKey('jwk', pubJwk(m.epk), EC_DH, false, []);
+        const theirs = await crypto.subtle.importKey('jwk', cert.dh, EC_DH, false, []);
+        key = await fsKey([
+          await dhBytes(rec.priv, epk), await dhBytes(rec.priv, theirs), await dhBytes(this.keys.dh.privateKey, epk),
+        ], `${from}|${this.id}|${m.pid}|${m.epk.x}|${m.epk.y}`);
+      } else {
+        if (this.requireFS) return null;
+        key = await this.sharedKey(from, certBox);
+      }
+      return key ? await unseal(key, m, aad) : null;
+    } catch (e) { console.error('fsOpen failed', e); return null; }
+  }
+
   // Always save first, then deliver. Nothing is lost if the tab closes.
   async send(to, text, messageId = crypto.randomUUID()) {
     if (!ID_RE.test(to)) throw new Error('Bad recipient id');
