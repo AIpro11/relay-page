@@ -565,7 +565,7 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 <button id="cx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Cancel</span></button></div></div>
 
 <script type="module">
-import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=6';
+import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=7';
 import { createVoice } from './voice.js?v=11';
 import { createMascot, stateFor } from './mascot.js?v=17';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
@@ -1427,7 +1427,7 @@ async function drawCurse(id) {
   } catch (e) { if (sheetFor === id && cached === null) text.textContent = 'Curse not available'; log('Error: ' + e.message); }
 }
 async function syncFriends() {
-  if (!vault || !device) return;
+  if (!vault || !device || !signedIn) return; // a device still waiting for approval has nothing to sync
   try { await discovery.refresh(); }
   catch (e) { log('Friends: ' + e.message); }
 }
@@ -1622,12 +1622,12 @@ async function join() {
         if (m.t === 'act') { (people.act ??= {})[m.id] = m.v; drawList(); drawStatus(); return drawMascot(); }
         if (m.t !== 'welcome') return;
         people.act = m.acts || {};
-        waiting.remove();
+        waiting.remove(); signedIn = true;
         $('status').textContent = '· ' + d.id; $('banner').textContent = '';
         setTimeout(() => { drawList(); tellAll(); friendData(); d.online.forEach(shareKey); d.online.forEach(shareStatus); shareActAll(); syncPfps(); syncFriends(); });
       });
       d.ws.addEventListener('close', (e) => {
-        $('status').textContent = '· offline'; isAdmin = false; drawAdmin();
+        $('status').textContent = '· offline'; isAdmin = false; signedIn = false; drawAdmin();
         log(`Disconnected: ${e.code} ${e.reason}`);
         if (e.code === 4001 || e.code === 4003) { d.stop(); busy = false; page('settings'); }
       });
@@ -1635,12 +1635,12 @@ async function join() {
     }
     if (await d.store.get('cert')) await d.start();
     else {
-      await d.requestAccess((code) => log(`Tell the admin your name and code: ${code}`));
+      await d.requestAccess((code) => log(`Tell the admin your name and code: ${code}`), (t) => log(t));
     }
   } catch (e) { busy = false; throw e; }
 }
 
-let gotKey, waiting, isAdmin = false;
+let gotKey, waiting, isAdmin = false, signedIn = false;
 // only a device the server lists as admin ever gets the Admin button
 function drawAdmin() { $('adminBtn').hidden = !isAdmin; if (!isAdmin) $('adminBox').hidden = true; }
 // Today's and yesterday's messages are never deleted

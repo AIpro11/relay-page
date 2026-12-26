@@ -203,25 +203,32 @@ export class RelayClient {
   }
 
   // New device: ask to join, wait for approval, then connect
-  async requestAccess(onCode = console.log) {
+  async requestAccess(onCode = console.log, onInfo = () => {}) {
     const req = await this.enrollRequest();
     onCode(await fingerprint(req));
     const cert = await new Promise((res, rej) => {
       const open = () => {
         const ws = new WebSocket(`${this.url}?id=${this.id}`);
-        let done = false;
+        let done = false, opened = false;
+        ws.onopen = () => { opened = true; onInfo('Connected to the server'); };
         const ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 25000);
         ws.onmessage = (e) => {
           if (e.data === 'pong') return;
           const m = JSON.parse(e.data);
           if (m.t === 'challenge') ws.send(JSON.stringify({ t: 'enroll', req }));
+          else if (m.t === 'pending') onInfo('The server has your request. Now the admin has to approve it.');
           else if (m.t === 'approved') { done = true; ws.close(1000); res(m.cert); }
         };
         ws.onclose = (e) => {
           clearInterval(ping);
           if (done) return;
           if (e.code === 4001 || e.code === 4003) rej(new Error(e.reason));
-          else setTimeout(open, 5000);
+          else {
+            // 1013 means the server asked him to wait, so hammering it only makes the limit worse
+            onInfo(opened ? `Server closed the connection (${e.code} ${e.reason || 'no reason'}). Trying again soon.`
+              : 'Could not reach the server (network blocked, or too many tries). Trying again soon.');
+            setTimeout(open, e.code === 1013 ? 60000 : 5000);
+          }
         };
       };
       open();
