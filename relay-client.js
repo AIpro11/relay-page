@@ -589,6 +589,9 @@ export class RelayClient {
     return this.adminCall('adminApprove', { id: request.req.id, cert });
   }
   reject(id) { return this.adminCall('adminReject', { id }); }
+  listBlocked() { return this.adminCall('adminBlocked'); }
+  unblock(ip) { return this.adminCall('adminUnblock', { ip }); }
+  unblockAll() { return this.adminCall('adminUnblock', { all: true }); }
   revoke(id) { return this.adminCall('adminRevoke', { id }); }
   unrevoke(serial) { return this.adminCall('adminUnrevoke', { serial }); }
 

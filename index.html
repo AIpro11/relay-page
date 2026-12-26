@@ -213,6 +213,7 @@ label:has(#wallFile)::before{content:"";flex:none;width:24px;height:24px;backgro
 #adminBox :is(button:not(.eye),.filebtn,.tok){display:flex;align-items:center;gap:16px;width:100%;margin:0;padding:15px 16px;text-align:left;font-size:17px;color:#fff;background:#ffffff0d;border:1px solid #ffffff2e;border-radius:20px;box-shadow:inset 0 1px 0 #ffffff12}
 #adminBox .filebtn span{flex:1}
 #adminBox .filebtn::after{content:"›";font-size:26px;line-height:1;margin-left:auto}
+#adminBox .reqrow{display:flex;gap:8px}#adminBox .reqrow .main{flex:1;min-width:0;flex-direction:column;align-items:flex-start;gap:3px}#adminBox .reqrow .main small{font-size:13px;opacity:.65}#adminBox .reqrow .rm{flex:none;width:auto;padding:15px 20px;color:#ff8da1;border-color:#ff8da155}
 #adminBox .tok input{flex:1;min-width:0;margin:0;padding:0;background:none;border:0;outline:0;color:#fff;font-size:17px}
 #adminBox .tok input::placeholder{color:#fff}
 #adminBox .tok .eye{flex:none;width:auto;margin:0;padding:0;background:none;border:0;color:#fff;box-shadow:none}
@@ -230,7 +231,12 @@ label:has(#wallFile)::before{content:"";flex:none;width:24px;height:24px;backgro
 #adminBox #reqs{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9%2011a3%203%200%20100-6%203%203%200%20000%206zM3%2020c0-4%203-6%206-6s6%202%206%206M16%205a3%203%200%20010%206M18%2014c2%201%203%203%203%206'/%3E%3C/svg%3E")}
 #adminBox #devs{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7%202h10v20H7zM11%2018h2'/%3E%3C/svg%3E")}
 #adminBox #invite{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10%2014l4-4M9%207l2-2a4%204%200%20016%206l-2%202M15%2017l-2%202a4%204%200%2001-6-6l2-2'/%3E%3C/svg%3E")}
-#adminBox :is(.filebtn,.tok,#login,#reqs,#devs,#invite)::before{content:"";display:block;flex:none;width:26px;height:26px;background:var(--wa,#c98bff);-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+#adminBox #blocked{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M5.600 5.600l12.800 12.800'/%3E%3C/svg%3E")}
+#adminBox #blocklist{display:flex;flex-direction:column;gap:10px}#adminBox #blocklist[hidden]{display:none}
+#adminBox .blkrow{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #ffffff2e;border-radius:20px;background:#ffffff0d}
+#adminBox .blkrow div{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}#adminBox .blkrow b{font-size:16px;overflow-wrap:anywhere}#adminBox .blkrow small{font-size:13px;opacity:.7}
+#adminBox .blkrow button,#adminBox .blkall{width:auto;flex:none;padding:10px 16px;border-radius:14px;font-size:15px;color:#9ff0c0;border-color:#9ff0c055}#adminBox .blkall{align-self:flex-end}
+#adminBox :is(.filebtn,.tok,#login,#reqs,#blocked,#devs,#invite)::before{content:"";display:block;flex:none;width:26px;height:26px;background:var(--wa,#c98bff);-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
 /* Header as search bar */
 #home header.searching #find{flex:1;width:auto;margin:0;background:none;border:0;outline:0;padding:0 4px}
 #find{min-width:0}
@@ -537,6 +543,8 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 <button id="login">Admin login</button>
 <button id="reqs"><span>Show requests</span><span class="badge" id="reqCount">0</span></button>
 <div id="list"></div>
+<button id="blocked"><span>Blocked IPs</span><span class="badge" id="blockCount">0</span></button>
+<div id="blocklist" hidden></div>
 <button id="devs">Remove a device</button>
 <div id="devlist"></div>
 <button id="invite">Make invite link</button>
@@ -565,7 +573,7 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 <button id="cx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Cancel</span></button></div></div>
 
 <script type="module">
-import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=7';
+import { RelayClient, createCA, issueCertificate } from './relay-client.js?v=8';
 import { createVoice } from './voice.js?v=11';
 import { createMascot, stateFor } from './mascot.js?v=17';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
@@ -2597,17 +2605,62 @@ $('eye').onclick = () => { const t = $('token'); t.type = t.type === 'password' 
 on('login', async () => { await device.adminLogin($('token').value); log('Admin logged in'); });
 on('reqs', async () => {
   const list = await device.listRequests();
+  const when = (t) => {
+    const d = new Date(t), clock = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return (d.toDateString() === new Date().toDateString() ? clock : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ', ' + clock) + ' · ' + (ago(t) === 'now' ? 'just now' : ago(t) + ' ago');
+  };
+  const gone = (row, r, why) => { row.remove(); $('reqCount').textContent = Math.max(0, +$('reqCount').textContent - 1); log(why + ' ' + r.req.id); };
   $('list').replaceChildren(...list.map((r) => {
-    const b = el('button', '', `${r.req.id} · ${r.code}`);
-    b.onclick = async () => {
+    const row = el('div', 'reqrow'), main = el('button', 'main', `${r.req.id} · ${r.code}`), rm = el('button', 'rm', '✕');
+    main.append(el('small', '', 'Asked ' + when(r.at)));
+    rm.setAttribute('aria-label', 'Remove request from ' + r.req.id);
+    main.onclick = async () => {
       if (!(await ask(`Approve ${r.req.id} with code ${r.code}?`))) return;
-      try { await device.approve(r, await caKey()); b.remove(); $('reqCount').textContent = Math.max(0, +$('reqCount').textContent - 1); log('Approved ' + r.req.id); }
+      try { await device.approve(r, await caKey()); gone(row, r, 'Approved'); }
       catch (e) { log('Error: ' + e.message); }
     };
-    return b;
+    rm.onclick = async () => {
+      if (!(await ask(`Remove the request from ${r.req.id}? They can ask again.`))) return;
+      try { await device.reject(r.req.id); gone(row, r, 'Removed request from'); }
+      catch (e) { log('Error: ' + e.message); }
+    };
+    row.append(main, rm);
+    return row;
   }));
   $('reqCount').textContent = list.length;
   if (!list.length) log('No requests');
+});
+// IPs the server is holding back (too many tries). Opens like a dropdown; Unblock lets them in again
+const left = (t) => { const m = Math.max(1, Math.ceil((t - Date.now()) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+on('blocked', async () => {
+  const box = $('blocklist');
+  if (!box.hidden) { box.hidden = true; return; }
+  const list = await device.listBlocked();
+  $('blockCount').textContent = list.length;
+  const rows = list.map((x) => {
+    const row = el('div', 'blkrow'), info = el('div', ''), b = el('button', '', 'Unblock');
+    info.append(el('b', '', x.ip), el('small', '', `${x.why.join(', ')} · frees itself in ${left(x.until)}`));
+    b.onclick = async () => {
+      try {
+        await device.unblock(x.ip); row.remove(); log('Unblocked ' + x.ip);
+        const n = Math.max(0, +$('blockCount').textContent - 1); $('blockCount').textContent = n;
+        if (!n) box.replaceChildren(el('small', '', 'No IPs blocked right now'));
+      } catch (e) { log('Error: ' + e.message); }
+    };
+    row.append(info, b);
+    return row;
+  });
+  if (list.length > 1) {
+    const all = el('button', 'blkall', 'Unblock all');
+    all.onclick = async () => {
+      if (!(await ask('Unblock every IP on this list?'))) return;
+      try { await device.unblockAll(); box.replaceChildren(el('small', '', 'No IPs blocked right now')); $('blockCount').textContent = 0; log('Unblocked all'); }
+      catch (e) { log('Error: ' + e.message); }
+    };
+    rows.push(all);
+  }
+  box.replaceChildren(...(rows.length ? rows : [el('small', '', 'No IPs blocked right now')]));
+  box.hidden = false;
 });
 on('devs', async () => {
   if (!device) throw new Error('Join and Admin login first');
