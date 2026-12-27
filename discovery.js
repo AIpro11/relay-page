@@ -51,7 +51,7 @@ const CSS = `.dv{position:fixed;inset:0;z-index:60;background:radial-gradient(ci
 .dv button.dv-curse.friends{border-color:#9b7bff;background:linear-gradient(#3b2a78,#211650);box-shadow:0 0 12px #8b5cf680}.dv button.dv-curse.friends svg{color:#d6c7ff}
 .dv-list{padding:12px;overflow-y:auto}.dv-item{display:flex;gap:8px;align-items:center;margin:8px 0}.dv-item span{flex:1}`;
 
-export function createDiscovery({ relay, me, name, avatar, log, send, addFriends, dropFriend, gotCurse, gotPost }) {
+export function createDiscovery({ relay, me, name, avatar, log, send, addFriends, dropFriend, gotCurse, gotPost, ask }) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
   const request = (t, data) => { const r = relay(); return r ? r.adminCall(t, data, 12000) : Promise.reject(new Error('Join first in Settings')); };
@@ -256,7 +256,7 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
         colors: BG[theme] || BG.ocean,
         light: theme === 'light',
         onHide: async () => { await call('discHide', { qid: q.id }); p.remove(); },
-        onBlock: async () => { if (confirm('Block this person in Discovery?')) { await call('discBlock', { qid: q.id }); feed(sort); } },
+        onBlock: async () => { if (await ask('Block this person in Discovery?')) { await call('discBlock', { qid: q.id }); feed(sort); } },
         onError: fail,
       });
     }
@@ -269,7 +269,7 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
       paint();
       const action = (key, label, fn) => { const b = btn('', fn); b.setAttribute('aria-label', label); b.append(icon(key)); return b; };
       side.append(like, action('share', 'Share', () => share(q)));
-      if (mine) side.append(action('trash', 'Delete', async () => { if (confirm('Delete this quote?')) { await call('discDelete', { qid: q.id }); p.remove(); } }));
+      if (mine) side.append(action('trash', 'Delete', async () => { if (await ask('Delete this quote?')) { await call('discDelete', { qid: q.id }); p.remove(); } }));
       c.querySelector('.dv-body').append(side);
       const who = el('b', '', name(q.by));
       who.append(el('small', '', '@' + q.by));
@@ -278,7 +278,7 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
         const curse = btn('', async () => {
           const was = states[q.by];
           const remove = was === 'sent' || was === 'friends'; // press again to remove
-          if (was === 'friends' && !confirm(`Remove ${name(q.by)} from friends?`)) return;
+          if (was === 'friends' && !(await ask(`Remove ${name(q.by)} from friends?`))) return;
           const set = (state) => { if (state) states[q.by] = state; else delete states[q.by]; note(q.by, state || ''); shows.forEach((paint) => paint()); };
           set(guess(was));
           try {

@@ -48,7 +48,7 @@ footer{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bott
 #stories button{display:flex;flex:none;gap:10px;align-items:center;width:auto;max-width:240px;margin:0;text-align:left}
 #stories .mid div{font-size:13px;line-height:1.3;opacity:.7;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
 #pub{resize:none}#pub:not(:placeholder-shown){display:none}
-#dlg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:20px;z-index:20}
+#dlg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:20px;z-index:70}
 #dlg .card{width:100%;max-width:360px;background:var(--bg);border-radius:18px;padding:18px}
 #dlg p{margin:0 0 12px}
 .btns{display:flex;gap:8px}
@@ -605,7 +605,7 @@ import { createVoice } from './voice.js?v=11';
 import { createMascot, stateFor } from './mascot.js?v=17';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createDiscovery } from './discovery.js?v=26';
+import { createDiscovery } from './discovery.js?v=27';
 import { createProfile } from './profile.js?v=16';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 import { createLinkPreview } from './link-preview.js?v=1';
@@ -1029,7 +1029,7 @@ async function setPicture(file) { // called from the profile page when you tap y
   await save(); log('Profile picture updated');
   drawList(); drawStatus();
 }
-const discovery = createDiscovery({ relay: () => device, me: () => device?.id, name: (id) => nick(id), avatar: (id) => urls[id], log: (t) => log(t), send: (to, text) => deliver(text, null, to), gotCurse: (id, n) => curseArrived(id, n), gotPost: (p) => postArrived(p), addFriends: (ids) => addFriends(ids), dropFriend: (id) => dropFriend(id) });
+const discovery = createDiscovery({ relay: () => device, me: () => device?.id, name: (id) => nick(id), avatar: (id) => urls[id], log: (t) => log(t), send: (to, text) => deliver(text, null, to), gotCurse: (id, n) => curseArrived(id, n), gotPost: (p) => postArrived(p), ask: (text) => ask(text), addFriends: (ids) => addFriends(ids), dropFriend: (id) => dropFriend(id) });
 $('discBtn').onclick = () => discovery.open();
 const profile = createProfile({
   device: () => device, people: () => people, nick, urls, hue, tintOf, aes, b64, unb, sha, friendData, save, log,
@@ -1504,12 +1504,12 @@ function dropFriend(id) {
   friendData(); delete people.friends[id]; delete people.sent[id]; delete people.toldStatus?.[id];
   save();
 }
-// The Curse / Uncurse row in the chat menu
+// The Curse / Uncurse / Unfriend row in the chat menu
 let sheetFor = null;
 async function drawCurse(id) {
   const b = $('cu'), text = b.lastElementChild;
   const paint = (state) => {
-    text.textContent = state === 'friends' || state === 'sent' ? 'Uncurse' : state === 'received' ? 'Curse back' : 'Curse';
+    text.textContent = state === 'friends' ? 'Unfriend' : state === 'sent' ? 'Uncurse' : state === 'received' ? 'Curse back' : 'Curse';
     b.disabled = false;
     b.onclick = async () => {
       closeSheet();
