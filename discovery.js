@@ -50,13 +50,13 @@ const CSS = `.dv{position:fixed;inset:0;z-index:60;background:radial-gradient(ci
 .dv button.dv-curse.friends{border-color:#9b7bff;background:linear-gradient(#3b2a78,#211650);box-shadow:0 0 12px #8b5cf680}.dv button.dv-curse.friends svg{color:#d6c7ff}
 .dv-list{padding:12px;overflow-y:auto}.dv-item{display:flex;gap:8px;align-items:center;margin:8px 0}.dv-item span{flex:1}`;
 
-export function createDiscovery({ relay, me, name, avatar, log, send, addFriends, dropFriend }) {
+export function createDiscovery({ relay, me, name, avatar, log, send, addFriends, dropFriend, gotCurse, gotPost }) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
   const request = (t, data) => { const r = relay(); return r ? r.adminCall(t, data, 12000) : Promise.reject(new Error('Join first in Settings')); };
   const call = async (t, data) => {
     const r = await request(t, data);
-    if (t === 'discFriends') remember(r);
+    if (t === 'discFriends') { remember(r); for (const [id, n] of Object.entries(r?.notes || {})) gotCurse(id, n); }
     return r;
   };
   const fail = (e) => { log('Error: ' + e.message); alert(e.message); };
@@ -227,7 +227,7 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
     v.append(nav);
   }
 
-  async function feed(sort = 'suggested') {
+  async function feed(sort = 'suggested', pin = null) {
     const v = screen(), box = el('div', 'dv-feed');
     const watch = new IntersectionObserver((seen) => seen.forEach((e) => {
       clearTimeout(e.target.wait); // only once the swipe has settled
@@ -241,6 +241,7 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
     addFriends(friends?.friends || []);
     for (const k of ['friends', 'sent', 'received']) for (const id of friends?.[k] || []) states[id] = k;
     const shows = []; // repaint every card when a curse changes
+    live = { states, shows };
     const curseLabel = (id) => ({ friends: 'Friends', sent: 'Cursed', received: 'Curse back' })[states[id]] || 'Curse';
     async function share(q) {
       const text = `“${q.text}” — ${q.said || name(q.by)}`;
@@ -320,8 +321,14 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
       try {
         const d = await call('discFeed', { sort, offset: next });
         next = d.next;
-        await loadPics(d.items.flatMap((q) => [q.of, q.by]));
-        const pages = d.items.map(page);
+        let items = d.items;
+        if (pin) { // opened from a notification: that quote goes first
+          const want = pin; pin = null;
+          try { const q = await call('discGet', { qid: want }); items = [q, ...items.filter((x) => x.id !== q.id)]; }
+          catch { alert('That quote has expired'); }
+        }
+        await loadPics(items.flatMap((q) => [q.of, q.by]));
+        const pages = items.map(page);
         box.append(...pages);
         pages.forEach((p) => watch.observe(p));
         [...box.querySelectorAll('.dv-dot')].forEach((bar, n) => bar.children[n % 5].classList.add('on'));
@@ -363,7 +370,7 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
   }
 
   // For the chat menu: 'friends', 'sent', 'received' or ''. peek answers at once from the last server reply (null if none yet)
-  let known = null;
+  let known = null, live = null;
   const peek = (id) => known && (known[id] || '');
   const guess = (state) => state === 'friends' || state === 'sent' ? '' : state === 'received' ? 'friends' : 'sent';
   const note = (id, state) => { if (known) known[id] = state; };
@@ -374,6 +381,7 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
   async function refresh() {
     const f = await call('discFriends');
     addFriends(f?.friends || []);
+    call('discInbox').then((items) => (items || []).forEach(gotPost)).catch(() => {}); // posts that came while the app was closed
   }
   async function toggle(id, state) {
     note(id, guess(state)); // show the change now, undo it if the server says no
@@ -385,5 +393,17 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
     } catch (e) { note(id, state); throw e; }
   }
 
-  return { compose, sharePfp, peek, guess, refresh, toggle, open: () => feed() };
+  // The server tells the other phone at once when a curse is sent, accepted or removed
+  function event(m) {
+    if (typeof m?.from !== 'string') return;
+    if (m.t === 'discPostEvent') return gotPost(m);
+    const state = ['friends', 'sent', 'received'].includes(m.state) ? m.state : '';
+    note(m.from, state);
+    if (live) { if (state) live.states[m.from] = state; else delete live.states[m.from]; live.shows.forEach((paint) => paint()); }
+    if (state === 'friends') addFriends([m.from]);
+    else if (state === 'received') gotCurse(m.from, { at: m.at || Date.now(), quote: m.quote || null });
+    else dropFriend(m.from);
+  }
+
+  return { compose, sharePfp, peek, guess, refresh, toggle, event, open: (qid) => feed('suggested', typeof qid === 'string' ? qid : null) };
 }
