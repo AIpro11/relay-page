@@ -1,10 +1,25 @@
 # Spaghetti Chat
 
-Private messaging. Secure connections. Real-time communication.
+**Private messaging. Encrypted connections. Real-time communication.**
 
-Spaghetti Chat is a privacy-focused messaging application built around encrypted communication, device-based authentication, real-time messaging, file sharing, voice messages, group voice calls, and an animated mascot that shows what your friend is doing.
+Spaghetti Chat is a privacy-focused, browser-based messaging application. It combines one-to-one messaging, device enrollment, encrypted media transfer, voice channels, public quote discovery, profiles, presence, and an animated activity mascot.
 
-It uses a modular JavaScript frontend and a WebSocket relay running on Cloudflare Workers and Durable Objects. Encryption and key management stay on the client side. Message and file contents pass through the server only as ciphertext.
+The public client is a modular JavaScript application. It connects to a Cloudflare Worker and Durable Objects relay. The browser performs message encryption and decryption; the relay routes traffic and handles the server-side features required by the app. The relay implementation is maintained separately from this public repository.
+
+> **Project status:** Actively developed. Features, interfaces, and protocol details may change. The cryptographic design has not been independently audited.
+
+---
+
+## Contents
+
+- [Features](#features)
+- [Privacy and security](#privacy-and-security)
+- [What the relay can see](#what-the-relay-can-see)
+- [Architecture](#architecture)
+- [Technology stack](#technology-stack)
+- [Updating and deployment](#updating-and-deployment)
+- [Current limitations](#current-limitations)
+- [Project goals](#project-goals)
 
 ---
 
@@ -12,244 +27,256 @@ It uses a modular JavaScript frontend and a WebSocket relay running on Cloudflar
 
 ### Messaging
 
-- Real-time messaging over WebSockets.
-- Delivery acknowledgements (✓ sent, ✓✓ delivered).
-- Encrypted local message history.
-- Offline outbox: messages are saved first and delivered when the friend is online.
-- Replies (swipe a message or use the menu).
-- **Edit** your own text messages (within 6 hours). Edited messages show an "edited" label on both devices.
-- Copy, delete for me, and unsend for everyone (within 6 hours).
-- **Reactions:** hold a message and pick from a row you can scroll sideways, or tap + for more than 900 emojis in categories (smileys, people, hearts, animals, food, sports, travel, objects, clothes, flags), with tabs to jump between them and a search button to find one by name. The row learns your favorites and shows the ones you use most first. Each person has one reaction per message, shown as a small badge on the bottom edge of the bubble. Tap your own reaction to remove it.
-- **Pinned messages:** pin up to 10 messages per chat, for both of you. A bar at the top of the chat shows the latest pin, and tapping it jumps to the message and moves on to the next pin. Pinned messages are kept when old messages are cleaned up.
-- Online and offline presence.
-- Blocking and ignoring users.
+- Real-time one-to-one messaging over WebSockets.
+- Delivery acknowledgements and online/offline presence.
+- Encrypted message history stored locally in the browser.
+- Offline outbox: messages are saved locally and retried when the recipient is online.
+- Reply to messages.
+- Edit your own text messages within the supported edit window.
+- Copy, delete locally, or unsend a message for everyone within the supported unsend window.
+- Message reactions with a scrollable quick-choice row, categorized emoji picker, and emoji search.
+- Pin up to 10 messages per conversation. Pinned messages remain available when older chat history is cleaned up.
+- Block or ignore users.
 
-### Voice messages
+### Notifications and discovery
 
-- Tap the mic button to record in the app.
-- Live waveform and timer. Cancel with ✕, stop and send with ■.
-- Recordings up to 10 minutes. Very short recordings are discarded.
-- Sent as an audio file through the live relay, so the recipient must be online.
+- A notification inbox for app events, with an unread count and a mark-all-read action.
+- Notification entries can take the user to the related conversation or Discovery item.
+- Discovery is opened from the compass control in the main header.
+- Chat search filters the conversation list. Search mode gives the search field priority in the header rather than keeping the other navigation actions visible.
 
-### File sharing
+### Voice messages and voice channels
 
-- **Live relay** (used by the app): any file up to 64 MB. Chunks are encrypted in the browser and forwarded between two online devices. Nothing is stored on the server.
-- 256 KB chunks, each acknowledged by the recipient before the next is sent.
-- The recipient accepts the transfer. Small images and audio (8 MB or less) are accepted automatically.
-- SHA-256 integrity check on every file.
-- **Stored relay** (available in the client and server code): files up to 20 MB are uploaded as encrypted chunks to R2, with resumable uploads. They are deleted after delivery or after 72 hours.
+- Record voice messages in the chat composer, with a live waveform and timer.
+- Cancel a recording or stop and send it.
+- Voice messages can be up to 10 minutes long.
+- Real-time voice channels support private invitations and group participation.
+- Voice audio uses Opus where supported by the browser's media capabilities.
+- Call controls include mute, audio/deafen control, and participant management.
+- Call keys are protected using the client's short-lived prekey mechanism.
 
-### Previews
+Voice messages and calls require an active connection to the relay. A recipient must be online to receive a voice message.
 
-- Images appear inside the chat bubble. Tap one to open it full screen.
-- Videos get an inline player with a first-frame cover.
-- Audio files and voice messages get an inline player.
-- A format the browser cannot show falls back to the Save button.
-- Files you send or receive are kept in the browser, encrypted with the same key as your chat history, so previews and Save work after a reload. They are removed when their message is pruned or deleted.
+### File sharing and previews
 
-### Security and encryption
+- **Live relay:** transfers files up to 64 MB between two online devices. The browser encrypts file chunks before forwarding; the live relay does not store the file.
+- The live transfer uses 256 KB chunks and recipient acknowledgements.
+- The recipient can accept or reject a live transfer. Small image and audio transfers may be accepted automatically according to the client's current rules.
+- SHA-256 integrity verification is performed for transferred files.
+- **Stored relay:** the client also supports encrypted chunk uploads to R2 for files up to 20 MB. Uploads can resume, and stored transfer data is removed after delivery or after its expiry period.
+- Images can be opened in a full-screen viewer; supported video and audio formats have in-chat previews.
+- Files are retained in the browser's local storage in encrypted form so previews and saving can continue after a reload, while the relevant message remains available.
+- Unsupported preview formats fall back to a save/download action.
+- Link previews support YouTube and website metadata when a compatible preview endpoint is configured. Website metadata fetching requires a proxy; without one, the preview can show the site and address only.
 
-- AES-256-GCM authenticated encryption.
-- ECDH P-256 for shared-key establishment.
-- ECDSA P-256 for device authentication.
-- SHA-256 hashing.
-- **Forward secrecy:** every message uses a fresh key built from an ephemeral key and a signed prekey that each device renews every 30 minutes and deletes an hour after creating it (HKDF-SHA256 over three ECDH results). Stolen long-term keys cannot read messages or voice calls older than about an hour. Each call also gets a new random key, which is shared with participants through the same scheme.
-- Device enrollment through a Certificate Authority. The admin approves each new device and can revoke it.
-- Non-extractable private keys stored locally.
-- Encrypted profile pictures and bios in chat. Discovery publishes a separate, unencrypted copy of your own picture.
-- Abuse limits on the server: per-IP connection and sign-in limits, strike-based bans, and an optional edge rate limit.
+### Discovery: public quotes and friend requests
 
-### Voice calls
+Discovery is a public quote feed, separate from private chat. Open it using the compass button.
 
-- Real-time voice channels and group calls.
-- Private call invitations.
-- Opus audio encoding and decoding.
-- Encrypted audio frames.
-- Microphone mute and audio controls.
-- Participant management.
+- Create a quote from a text message using the **Quote** action.
+- Customize the quote's background, font, text colour, emphasis and layout, or use the surprise option.
+- Browse **For You**, **New**, **Top**, **Liked**, and **Mine** feeds.
+- Like or unlike quotes, share them, hide posts with **Not for me**, block a poster, and delete your own quotes.
+- Quotes display the quoted person's identity and the person who posted the quote.
+- Quote posting is rate-limited and posts expire according to the server's retention rules.
+- Quote text supports up to 400 characters, including Indic scripts.
 
-### Discovery
+**Discovery is public to approved devices on the relay.** Quote text, quote styles, likes, post metadata, public profile pictures, friend requests, and Discovery blocks are not end-to-end encrypted. Get permission before publishing another person's message as a quote.
 
-A public quote feed, shown one quote per screen. Open it with the compass button.
+Friend requests in Discovery use the app's **Curse** terminology:
 
-- **Quote:** long-press a text message and tap **Quote**. Choose the background, font, text colour, flip and bold, or tap **Surprise me**, then **Post**.
-- **Feeds:** For You, New, Top, Liked and Mine. For You favours fresh, popular quotes from people whose quotes you have liked.
-- **Actions:** like and unlike (or double-tap to like), share, Not for me, Block, and Delete for your own quotes.
-- Each quote shows the quoted person's picture and name, the poster, and a watermark.
-- Up to 6 posts per user in any 24 hours. Deleting a quote does not give the slot back.
-- A quote is removed 30 days after posting, or after 7 days with no like or unlike.
-- Quote text is up to 400 characters, including Indic scripts.
+- **Curse** sends a friend request.
+- **Curse back** accepts a received request.
+- Requests can be declined or cancelled, and an existing friendship can be removed.
+- Unanswered requests expire after the configured period.
+- Blocking someone in Discovery affects Discovery visibility and the Discovery friendship/request relationship. It does not automatically block ordinary chat messages or voice calls.
 
-**Everything in Discovery is public to all approved devices and is not end-to-end encrypted.** That includes quote text, names and your profile picture. Ask before quoting someone else's message.
+### Profiles and status
 
-### Curses (friend requests)
+- Custom display names, profile pictures, and status messages.
+- Profile information is synchronized through the relay; private profile fields are stored as ciphertext.
+- A separate profile-picture copy is published for Discovery and is public.
+- Presence states include Online, Idle, Do Not Disturb, Invisible, Listening, and Thinking.
+- Status indicators appear in the chat list and profile/status views.
+- Custom status messages can be configured with an expiry duration.
+- Invisible status is presented to friends as offline; the client also suppresses the custom status while invisible.
+- The activity mascot reflects the user's current activity and can be moved around the screen.
 
-- **Curse** sends a request and **Curse back** accepts it. Either person can cancel, decline or remove at any time.
-- Unanswered requests expire after 30 days. Friendships stay until removed.
-- Blocking in Discovery works in both directions: quotes are hidden, requests are stopped and the friendship is removed silently.
-- A Discovery block does not block chat messages or calls, and being friends does not change who can chat with whom.
+### Additional client features
 
-### Status
-
-Choose your status in the **Change Online Status** menu.
-
-| Status | Status dot | Notes |
-| --- | --- | --- |
-| Online | Green | Default |
-| Idle | Yellow moon | Stays until you change it |
-| Do Not Disturb | Red with a white bar | Stays until you change it. The mascot wears headphones and a scarf |
-| Invisible | Grey ring (on your device) | Friends see you as offline |
-| Listening | Green | Music mascot |
-| Thinking | Green | Thinking mascot |
-
-- You can also set a **custom status** message.
-- The dot updates on profile pictures, status cards, the chat list and the profile page.
-- The voice call (speaking) activity is shared only when your status is Online and you have no custom status.
-- Listening and Thinking show as sleeping after 1 hour unchanged.
-- Do Not Disturb changes what others see. It does not mute calls or notifications.
-
-### Profiles
-
-- Custom profile pictures, changed from **Edit Profile**.
-- Display names.
-- Status messages.
-- Encrypted profile information and synchronization.
-- For Discovery, a copy of your picture (up to 960 px) is public. Choose your picture again to publish a sharp copy.
-- Invisible also hides your custom status. Messages friends send wait until you switch back.
-
-### Additional features
-
-- GIF search through the Worker, so the GIF provider never sees a device's IP address or the API key.
-- Default chat background loaded from `background.png`, stored next to `index.html`.
-- Message interaction menus.
-- Animated mascot in each chat that reflects your friend's activity, can be dragged anywhere, and reacts to failed uploads.
-- Progressive Web App support.
-- Responsive interface.
+- GIF search is proxied through the Worker so the GIF provider does not receive the device's IP address or the provider API key directly from the client.
+- Custom chat wallpaper, with `background.png` used as the default background when present beside `index.html`.
+- Message action menus, profile views, settings, and device-management screens.
+- Progressive Web App support and a responsive mobile interface.
+- Capacitor configuration is included for Android packaging.
 
 ---
 
-## What the server can see
+## Privacy and security
 
-The server never sees private message text, file contents, file names, or keys. Anything you post to Discovery is the exception.
+The client uses browser cryptographic primitives for private chat and transfer content.
 
-It does see:
+| Technology | Use |
+| --- | --- |
+| AES-256-GCM | Authenticated encryption |
+| ECDH P-256 | Shared-secret establishment |
+| ECDSA P-256 | Device authentication and signatures |
+| HKDF-SHA-256 | Deriving encryption keys |
+| SHA-256 | Hashing and file integrity |
+| Web Crypto API | Browser cryptographic operations |
 
-- which device sent something to which device, and when;
-- random message ids, kept for 6 hours so unsend works;
-- each device's current signed public prekey (public keys only);
-- each device's current activity (online, idle, do not disturb, invisible, listening, thinking or in a voice call) and when it last changed. This is **not** encrypted, and other signed-in devices receive it (Invisible reaches them as sleeping and offline);
-- for stored files: a coarse kind (image, audio or document), the encrypted size and the chunk count;
-- for live transfers: the size and chunk count while the transfer is running;
-- everything in Discovery in readable form: quotes and their styles, who posted and who was quoted, likes, hidden quotes, post times, curses, blocks and public profile pictures.
+### Device enrollment
+
+- Devices generate their own cryptographic key pairs.
+- New devices create an enrollment request.
+- An administrator checks the request and approves it by issuing a device certificate.
+- The Certificate Authority private key remains on the administrator's device and should not be placed on the relay.
+- The administrator can review enrolled devices and revoke access.
+
+### Forward secrecy design
+
+The client implements a rotating-prekey design for messages and voice-call key sharing. It combines ephemeral and long-term ECDH material with a receiver's signed prekey, then derives an AES-GCM key using HKDF-SHA-256. Ephemeral sender keys are discarded after use, and receiver prekeys are rotated and their private halves deleted according to the client's timers.
+
+This is a project-specific construction, **not a Double Ratchet implementation**. It does not provide post-compromise recovery, and locally stored message history has separate at-rest protection. Do not treat the design as independently verified or equivalent to a professionally audited secure messenger.
+
+### Important security boundaries
+
+- Private message text and file contents are encrypted by the clients before relay.
+- Discovery content and its public profile-picture copy are intentionally public to approved devices.
+- Presence/activity metadata is not end-to-end encrypted.
+- The relay necessarily handles routing metadata and transfer coordination.
+- Browser storage security depends on the security of the device, browser profile, and operating system.
+- The project has not had an independent cryptographic or application security audit.
+
+---
+
+## What the relay can see
+
+The relay does not receive plaintext private message bodies, plaintext file contents, or client private keys under the intended protocol. It does receive operational metadata needed to route messages and coordinate sessions, including:
+
+- Which device communicates with which other device, and when.
+- Random message identifiers retained temporarily to support message delivery and unsend.
+- Certified public keys and current signed public prekeys.
+- Online/activity state and the time at which it changed.
+- For stored files, the coarse media kind, encrypted size, and chunk count.
+- For live transfers, transfer size and chunk count while the transfer is active.
+- Discovery data in readable form, including quote content and styling, post identities, likes, blocks, friend-request state, timestamps, and public profile pictures.
+
+The exact metadata available can change with the relay implementation. This section describes the current client/server design, not a guarantee that metadata collection is impossible to change.
 
 ---
 
 ## Architecture
 
-```
+```text
 Spaghetti Chat
 │
-├── Frontend (public)
-│   ├── index.html
-│   ├── background.png       default chat background
-│   ├── relay-client.js      encryption, outbox, file transfer, certificates
-│   ├── mascot.js            animated activity mascot
-│   ├── discovery.js         quote editor, feed and curses
-│   ├── voice.js
-│   ├── profile.js
-│   ├── gif.js
-│   ├── gif-picker.js
-│   └── Other UI modules
+├── Public browser client
+│   ├── index.html          Main interface and app orchestration
+│   ├── relay-client.js     Device crypto, messaging, outbox and file transfer
+│   ├── discovery.js        Public quote feed, friend requests and blocks
+│   ├── voice.js            Voice channel and call handling
+│   ├── profile.js          Profiles and profile editing
+│   ├── mascot.js           Animated activity mascot
+│   ├── invite-sheet.js     Voice-channel member invitation sheet
+│   ├── link-preview.js     Website and YouTube previews
+│   ├── gif.js              GIF integration
+│   ├── gif-picker.js       GIF picker UI
+│   ├── rich.js             Rich-content helpers
+│   ├── msg-actions.js      Message interaction helpers
+│   ├── msg-actions.css     Message interaction styling
+│   ├── gif.css             GIF styling
+│   ├── manifest.json       PWA manifest
+│   ├── sw.js               Service worker
+│   └── background.png      Default chat background
 │
-├── Server (Cloudflare Worker + Durable Object, kept private)
-│   ├── relay-worker.js      connections, authentication, routing, activity, admin
-│   ├── relay-calls.js       voice call rooms
-│   ├── relay-bio.js         encrypted bios
-│   ├── relay-media.js       stored encrypted file chunks (R2)
-│   ├── relay-live.js        live file relay
-│   └── relay-discovery.js   quotes, likes, curses, blocks, public pictures
+├── Relay services (separate/private deployment)
+│   └── Cloudflare Worker + Durable Objects
+│       ├── WebSocket connections and routing
+│       ├── Authentication and device authorization
+│       ├── Presence and activity
+│       ├── Voice-channel coordination
+│       ├── Stored media coordination with R2
+│       └── Discovery data and public profile pictures
 │
-├── Security
-│   ├── Device certificates
-│   ├── ECDSA authentication
-│   ├── ECDH key establishment
-│   └── AES-GCM encryption
-│
-└── Local storage (IndexedDB)
-    ├── Device keys
+└── Browser-local data (IndexedDB and local storage)
+    ├── Device keys and enrollment data
     ├── Encrypted message history
-    ├── Outbox
-    └── Encrypted files and transfer data
+    ├── Offline outbox
+    └── Encrypted media and transfer state
 ```
 
-The server handles connections, authentication, routing and activity status. Encryption and decryption are performed by the clients.
-
----
-
-## Cryptographic technologies
-
-| Technology | Purpose |
-| --- | --- |
-| AES-256-GCM | Authenticated encryption |
-| ECDH P-256 | Shared-key establishment |
-| ECDSA P-256 | Digital signatures |
-| SHA-256 | Hashing and integrity checks |
-| Web Crypto API | Browser cryptographic operations |
-
-**Security note:** Spaghetti Chat uses client-side encryption with rotating prekeys for forward secrecy, but its design has not been independently audited and is not a full Double Ratchet protocol. Messages are protected against later key theft only once the receiver's prekey has been deleted (up to an hour), and there is no post-compromise recovery.
+The repository contains the public client. The Cloudflare relay implementation is maintained separately and is not included in this repository.
 
 ---
 
 ## Technology stack
 
-- HTML5, CSS3, JavaScript (ES Modules)
-- SVG and CSS animations (mascot)
+- HTML5, CSS, and JavaScript ES modules
 - Web Crypto API
 - WebSockets
-- IndexedDB
-- MediaRecorder and Web Audio (voice messages)
-- WebCodecs and AudioWorklet (voice calls)
-- Service Workers and Progressive Web App technologies
-- Cloudflare Workers, Durable Objects and R2
+- IndexedDB and browser local storage
+- MediaRecorder and Web Audio
+- Opus audio support where available
+- WebCodecs and AudioWorklet for supported voice-call paths
+- Service Workers and Progressive Web App APIs
+- Cloudflare Workers, Durable Objects, and R2 on the relay side
+- Capacitor 7 configuration for Android packaging
 
 ---
 
-## Updating the client
+## Updating and deployment
 
-Browsers and GitHub Pages cache scripts. After changing `relay-client.js`, `mascot.js`, `profile.js` or `discovery.js`, bump the version in the import in `index.html` (for example `./mascot.js?v=12`), and make sure every copy of the page serves the same files. A device running an old client can send messages but fail to receive them.
+The client is modular. When changing a JavaScript module, update its version query string in the relevant import inside `index.html` when needed so browsers and GitHub Pages do not keep loading an older cached copy.
 
-Activity status and forward secrecy need the matching `relay-worker.js`, so deploy the Worker before updating the page. Idle and Do Not Disturb reach friends only with a Worker that accepts them. Discovery needs `relay-discovery.js` and the matching Worker: deploy both first, because an older Worker drops the connection when the page sends a large picture. Forward secrecy is off for a friend who has not updated yet. Once everyone has, pass `requireFS: true` when creating the `RelayClient` so a missing prekey can never downgrade a chat.
+Keep the deployed client and relay compatible:
+
+1. Deploy relay changes that introduce or require new message types or server behaviour.
+2. Update the client modules and their import version strings.
+3. Verify device enrollment, normal messaging, presence, file transfer, Discovery, and voice features with at least two test devices.
+4. Confirm that all deployed client copies load matching module versions.
+
+Forward-secrecy enforcement depends on compatible client and relay behaviour. Do not enable strict prekey enforcement until every intended device has the compatible client and can publish fresh signed prekeys.
+
+For local Android packaging, the repository includes Capacitor configuration and these npm scripts:
+
+```sh
+npm run android:init
+npm run android:sync
+npm run android:open
+```
+
+The Android project itself is generated by Capacitor and is not part of the checked-in client file list.
 
 ---
 
 ## Current limitations
 
-Spaghetti Chat is actively evolving. Some areas still need work:
+Spaghetti Chat is actively evolving. Known design and operational limitations include:
 
-- Live transfers need both devices online with the page open. A transfer that is interrupted must be resent.
-- Voice messages need the recipient to be online.
-- Files received before they were stored in the browser cannot be recovered after a reload.
-- Only text messages can be edited. A friend on an older version of the page sees an edit, a reaction or a pin as a raw message.
-- The Thinking mascot also appears when a chat ends with your message and needs no reply.
-- Do Not Disturb does not silence calls or notifications yet.
-- Discovery has no report button or moderation screen yet. The server lets an admin delete any quote, but the page has no control for it.
-- Fully automatic upload resumption and durable transfer recovery across application restarts.
-- Per-message ratcheting (Double Ratchet) and post-compromise recovery. Locally stored history is not covered by the prekey scheme.
-- Further security auditing.
-- Improved background transfer support.
+- Live relay transfers require both devices to be online with the app open; interrupted transfers may need to be restarted.
+- Voice messages require the recipient to be online.
+- Stored and live transfer flows have different size limits, retention rules, and recovery behaviour.
+- Some previously received files may not be available after a reload if the browser did not retain their encrypted local copy.
+- Only text messages support editing.
+- Older client versions may not understand newer message types such as edits, reactions, or pins.
+- Do Not Disturb changes presence presentation but does not currently guarantee that calls or notifications are silenced.
+- Discovery has no complete in-client reporting and moderation workflow.
+- The current forward-secrecy design is not a Double Ratchet and has no post-compromise recovery.
+- Further security review, transfer recovery, and background-transfer improvements remain areas for development.
 
 ---
 
 ## Project goals
 
-1. **Privacy:** keep communication content encrypted on client devices.
-2. **Security:** use established browser cryptographic primitives.
-3. **Reliability:** maintain messaging and transfer state across temporary disconnections where supported.
-4. **Efficiency:** keep the application lightweight and modular.
-5. **Control:** maintain ownership of the application's infrastructure and architecture.
+1. **Privacy:** keep private communication content encrypted on client devices.
+2. **Security:** build on established browser cryptographic primitives and review the design carefully.
+3. **Reliability:** preserve messages and transfer state across temporary disconnections where supported.
+4. **Efficiency:** keep the client lightweight and modular.
+5. **Control:** maintain ownership of the application and its infrastructure.
 
 ---
 
 ## Development status
 
-Spaghetti Chat is an actively developed project. Features and architecture may change as development continues.
+Spaghetti Chat is an actively developed project. The public repository contains the client-side application; relay-side services are maintained separately. Treat this README as a description of the current project direction and implementation, not a promise that every feature is production-ready or independently audited.
