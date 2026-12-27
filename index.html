@@ -605,7 +605,7 @@ import { createVoice } from './voice.js?v=11';
 import { createMascot, stateFor } from './mascot.js?v=17';
 import { makeGifMessage, parseGifMessage } from './gif.js?v=3';
 import { createGifPicker, renderGif } from './gif-picker.js?v=4';
-import { createDiscovery } from './discovery.js?v=25';
+import { createDiscovery } from './discovery.js?v=26';
 import { createProfile } from './profile.js?v=16';
 import { richText, unbold, emojiText } from './rich.js?v=3';
 import { createLinkPreview } from './link-preview.js?v=1';
@@ -2301,8 +2301,8 @@ function openMenu(m) {
   if (!m.unsent) {
     actions.push({ label: 'Reply', icon: 'reply', primary: true, run: () => setReply(m) });
     actions.push({ label: 'Copy', icon: 'copy', run: safe(() => copyText(m)) });
-    if (m.text && !m.attachment && !parseGifMessage(m.text))
-      actions.push({ label: 'Quote', icon: 'quote', run: () => discovery.compose(m.text, m.out ? (people.nick[device.id] || device.id) : nick(to), m.out ? device.id : to, to) });
+    if (m.out && m.text && !m.attachment && !parseGifMessage(m.text)) // only my own messages
+      actions.push({ label: 'Quote', icon: 'quote', run: () => discovery.compose(m.text, people.nick[device.id] || device.id, device.id, to) });
     if (m.out && m.mid && !m.attachment && !parseGifMessage(m.text) && Date.now() - m.t < UNSEND_WINDOW)
       actions.push({ label: 'Edit', icon: 'edit', run: () => startEdit(m) });
     if (msgId(m)) actions.push({ label: m.pinned ? 'Unpin' : 'Pin', icon: 'pin', run: safe(() => setPin(to, m, !m.pinned)) });
