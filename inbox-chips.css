@@ -1,0 +1,18 @@
+/* Notification filter pills (All / Messages) */
+#inbox .chips{display:flex;gap:10px;padding:14px 18px 12px}
+#inbox .chips button{
+  width:auto;min-width:112px;height:40px;margin:0;padding:0 20px;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  border:1px solid #ffffff24;border-radius:999px;
+  background:#0a0a20bf;color:#fff;
+  font:500 15px/1 system-ui,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+  transition:background-color .15s,border-color .15s,box-shadow .15s;
+}
+#inbox .chips button.on{
+  background:linear-gradient(180deg,#3c1668,#5a2390);
+  border-color:#c264f0;
+  box-shadow:0 0 12px #a83ee666,inset 0 0 12px #b95cf04d;
+}
+#inbox .chips button:focus-visible{outline:2px solid #e0b0ff;outline-offset:2px}
+#inbox .chips svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

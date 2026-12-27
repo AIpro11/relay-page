@@ -505,22 +505,9 @@ body.mc-dock #peer .mid div{overflow:hidden;text-overflow:ellipsis}
 .av.on.st-dnd::after,#stAv.st-dnd::after{background:linear-gradient(#fff,#fff) center/60% 18% no-repeat,#e5354b}
 .av.on.st-invisible::after,#stAv.st-invisible::after{background:radial-gradient(circle,#120a30 30%,#8a8799 36%)}
 #bellBtn{position:relative}#bellN{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#b44cf0;color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;box-sizing:border-box}
-#inbox header{gap:8px;padding:12px 14px;min-height:78px}
- #inbox header #inboxBack{flex:none;width:42px;height:42px;padding:0;display:grid;place-items:center;border-radius:50%;background:#17132b99;border:1px solid #ffffff20;color:#fff}
- #inbox header #inboxBack svg{width:22px;height:22px}
- #inbox header .inbox-heading{display:flex;flex:1;min-width:0;flex-direction:column;align-items:flex-start;gap:2px;color:#fff}
- #inbox header .inbox-heading strong{font-size:20px;line-height:1.2;font-weight:700}
- #inbox header .inbox-heading small{font-size:11px;line-height:1.3;font-weight:400;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
- #inbox header b{min-width:24px;height:24px;padding:0 7px;border-radius:999px;background:#b44cf0;color:#fff;font-size:13px;display:grid;place-items:center;box-sizing:border-box}
- #inbox header #markRead{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;font-size:13px;font-weight:650;padding:10px 12px;border-radius:999px;border:1px solid #9b55d966;background:linear-gradient(135deg,#32145b99,#1b123399);color:#fff}
- #inbox header #markRead svg{width:17px;height:17px;stroke:#d9a2ff}
- #inbox header #inboxMore{flex:none;width:34px;height:40px;padding:0;display:grid;place-items:center;color:#c9c2d8}
- #inbox header #inboxMore svg{width:20px;height:20px}
- @media(max-width:380px){#inbox header{gap:5px;padding-left:10px;padding-right:10px}#inbox header .inbox-heading strong{font-size:18px}#inbox header .inbox-heading small{font-size:10px}#inbox header #markRead{font-size:12px;padding:9px 9px}}
+#inbox header span{display:flex;align-items:center;gap:10px}#inbox header b{min-width:26px;height:26px;padding:0 8px;border-radius:999px;background:#b44cf0;color:#fff;font-size:14px;display:grid;place-items:center;box-sizing:border-box}
 #inbox header #markRead{display:flex;align-items:center;gap:6px;font-size:14px;padding:9px 14px;border-radius:999px;border:1px solid #ffffff2e;background:#12112699;color:#fff}#inbox header #markRead svg{width:18px;height:18px}
 body.wall #inbox header{background:#0b0a1cb3;border:1px solid #ffffff26;border-radius:26px}
-#inbox .chips{display:flex;gap:10px;padding:6px 14px 12px}#inbox .chips button{width:auto;margin:0;display:flex;align-items:center;gap:8px;padding:9px 18px;border-radius:999px;background:#12112699;border:1px solid #ffffff26;color:#fff}
-#inbox .chips button.on{background:linear-gradient(135deg,#46218f,#8a2fd8);border-color:#c27bff}
 .ib{display:flex;gap:12px;align-items:flex-start;padding:14px;margin-bottom:10px;border-radius:22px;background:#12112699;border:1px solid #ffffff26;color:#fff;cursor:pointer;text-align:left}
 .ib.unread{border-color:#a855f7b3;background:linear-gradient(90deg,#2a1450b3,#12112699);box-shadow:0 0 14px #a855f733}
 .ib .av{width:52px;height:52px}.ib .mid b{display:block;font-size:17px;font-weight:600}.ib .mid div{font-size:15px;opacity:.85;margin-top:2px}
@@ -531,6 +518,7 @@ body.wall #inbox header{background:#0b0a1cb3;border:1px solid #ffffff26;border-r
 .ib button.ib-curse.sent{border-color:#8d4a68;background:linear-gradient(#3a1730,#220f2b);box-shadow:inset 0 0 12px #ff2d5540;color:#ffc2cc}
 .ib button.ib-curse.friends{border-color:#9b7bff;background:linear-gradient(#3b2a78,#211650);box-shadow:0 0 12px #8b5cf680}.ib button.ib-curse.friends svg{color:#d6c7ff}
 </style>
+<link rel="stylesheet" href="./inbox-chips.css">
 
 <section id="home">
 <header><span id="htitle">Messages <small id="status">offline</small></span><input id="find" type="search" placeholder="Search chats" autocomplete="off" hidden><button id="discBtn" type="button" aria-label="Discovery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM16 8l-2.500 5.500L8 16l2.500-5.500z"/></svg></button><button id="findBtn" type="button" aria-label="Search chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5"/></svg></button><button id="bellBtn" type="button" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 1112 0v5l1.500 2h-15zM10 20.500a2 2 0 004 0"/></svg><span id="bellN" hidden>0</span></button><button id="new" aria-label="New chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 100 7 3.500 3.500 0 000-7zM10 3h4l.5 2.5 2 1.2 2.4-.9 2 3.400-2 1.800v2l2 1.800-2 3.400-2.400-.9-2 1.2L14 21h-4l-.5-2.500-2-1.200-2.400.9-2-3.400 2-1.800v-2l-2-1.800 2-3.400 2.400.9 2-1.200z"/></svg></button></header>
@@ -540,8 +528,8 @@ body.wall #inbox header{background:#0b0a1cb3;border:1px solid #ffffff26;border-r
 </section>
 
 <section id="inbox" hidden>
-<header><button id="inboxBack" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="inbox-heading"><strong>Notifications</strong><small>Stay updated with your messages and activity</small><b id="inboxN" hidden>0</b></span><button id="markRead" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>Mark all read</button><button id="inboxMore" type="button" aria-label="Clear notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.400"/><circle cx="12" cy="12" r="1.400"/><circle cx="12" cy="19" r="1.400"/></svg></button></header>
-<div class="chips"><button id="fAll" type="button" class="on">All</button><button id="fMsg" type="button">💬 Messages</button></div>
+<header><button id="inboxBack" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span>Notifications <b id="inboxN" hidden>0</b></span><button id="markRead" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>Mark all read</button><button id="inboxMore" type="button" aria-label="Clear notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.400"/><circle cx="12" cy="12" r="1.400"/><circle cx="12" cy="19" r="1.400"/></svg></button></header>
+<div class="chips"><button id="fAll" type="button" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5"/></svg>All</button><button id="fMsg" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 00-7.8 13.5L3 21l4.500-1.200A9 9 0 1012 3zM8 12h.01M12 12h.01M16 12h.01"/></svg>Messages</button></div>
 <div class="scroll" id="inboxList"></div>
 </section>
 
@@ -1926,7 +1914,7 @@ function drawInbox() {
   const all = inboxList(), list = all.filter((x) => inboxFilter === 'all' || x.kind === 'message'), unread = all.filter((x) => !x.read).length;
   $('fAll').classList.toggle('on', inboxFilter === 'all'); $('fMsg').classList.toggle('on', inboxFilter === 'message');
   $('inboxN').hidden = !unread; $('inboxN').textContent = unread;
-  $('inboxList').replaceChildren(...list.map(inboxRow));
+  $('inboxList').replaceChildren(...(list.length ? list.map(inboxRow) : [el('p', '', inboxFilter === 'all' ? 'Nothing new yet.' : 'No messages.')]));
   drawBell();
 }
 $('bellBtn').onclick = () => {
