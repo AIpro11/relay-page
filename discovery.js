@@ -1,4 +1,5 @@
 // Quote discovery: card editor, vertical feed, curses (friend requests) and blocking.
+import { openPostMenu } from './post-menu.js?v=1';
 const BG = { dark: ['Classic dark', '#0a0a0a', '#0a0a0a'], light: ['Light', '#f5f4f0', '#f5f4f0'], aurora: ['Aurora gradient', '#2d145f', '#7d5aff'], sunset: ['Sunset gradient', '#370a2d', '#e65037'], ocean: ['Ocean gradient', '#051428', '#19827d'] };
 const FONT = { classic: ['Classic', 'system-ui,sans-serif'], serif: ['Serif', 'Georgia,serif'], mono: ['Typewriter', 'ui-monospace,monospace'], hand: ['Handwritten', 'cursive'] };
 const INK = ['', '#ffd84d', '#7ee7ff', '#ff9ad5'];
@@ -250,13 +251,14 @@ export function createDiscovery({ relay, me, name, avatar, log, send, addFriends
     }
     // Not for me and Block live behind the three dots
     function menu(q, p) {
-      const shade = el('div', 'dv'), close = () => shade.remove();
-      shade.style.cssText = 'background:#000b;justify-content:flex-end;gap:8px;padding:16px;z-index:61';
-      shade.append(btn('🙈 Not for me', async () => { close(); await call('discHide', { qid: q.id }); p.remove(); }),
-        btn('🚫 Block', async () => { close(); if (confirm('Block this person in Discovery?')) { await call('discBlock', { qid: q.id }); feed(sort); } }),
-        btn('Cancel', close));
-      shade.onclick = (e) => { if (e.target === shade) close(); };
-      document.body.append(shade);
+      const theme = q.style?.bg;
+      openPostMenu({
+        colors: BG[theme] || BG.ocean,
+        light: theme === 'light',
+        onHide: async () => { await call('discHide', { qid: q.id }); p.remove(); },
+        onBlock: async () => { if (confirm('Block this person in Discovery?')) { await call('discBlock', { qid: q.id }); feed(sort); } },
+        onError: fail,
+      });
     }
 
     function page(q) {
